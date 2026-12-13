@@ -39,3 +39,5 @@ Example for GET /jobs/{id} with all required skills and no preferred skills list
 ```
 
 Errors return {error:{code,message,request_id,fields?}}. Use 401 for expired login, 403 for CSRF failure, 404 for absent or inaccessible records, 409 for stale versions, 422 for invalid fields and 429 with Retry-After for throttling.
+
+GET /api/v1/health is a public liveness exception. It returns HTTP 200 with {"status":"ok"} without checking external services.

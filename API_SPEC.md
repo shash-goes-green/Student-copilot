@@ -1,0 +1,41 @@
+﻿# HTTP contract v1
+Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie required except login and callback. Send X-CSRF-Token on authenticated writes and Idempotency-Key on POST requests. Replaying a key with a different payload returns 409. Lists accept cursor and limit (default 20, maximum 100) and return {items,next_cursor}. Braces denote fields. Optional fields end in ?.
+
+|Method and route|Input|Success|
+|---|---|---|
+|GET /auth/github|none|302 to consent|
+|GET /auth/github/callback|code,state|302 to dashboard with session|
+|GET /me|none|200 {id,login,degree,grad_year,location,role,csrf_token}|
+|PATCH /me|any profile fields except id, login, csrf_token|200 updated profile|
+|POST /logout|none|204|
+|DELETE /me|recent sign-in|204 access revoked and deletion scheduled|
+|GET /repos|cursor?|200 list of {id?,github_id,full_name,selected,head_sha}|
+|POST /sync|{github_ids}|202 {task_id}|
+|GET /tasks/{id}|none|200 {state,result_id?,error_code?}|
+|DELETE /repos/{id}|local repo UUID|204|
+|GET /skills|none|200 list of {slug,level,confidence,rationale,related}|
+|GET /skills/{slug}/evidence|none|200 list of {id,repo_id,path,sha,lines,url,kind,excluded}|
+|PATCH /evidence/{id}|{excluded}|202 {task_id}|
+|POST /jobs|{description,source_url?}|202 {task_id} for private import|
+|GET /jobs|role?,location?,eligibility?|200 list of {id,title,employer,deadline,score,eligibility}|
+|GET /jobs/{id}|none|200 job plus requirements, source_url, apply_type, breakdown, gaps|
+|POST /gaps|{role,simulate_skills?}|200 {baseline,projected,skills:[{slug,count,hours,project}]}|
+|POST /resumes|{sections} or {master_id,job_id}|201 {id,version,state}|
+|GET /resumes/{id}|none|200 {id,version,sections,claims:[{text,evidence_ids,validation_state}]}|
+|PATCH /resumes/{id}|{version,sections,claims}|201 new version with validation|
+|POST /resumes/{id}/pdf|none|202 {task_id} or 422 for unsupported claims|
+|GET /resumes/{id}/pdf|none|200 application/pdf when ready|
+|POST /applications|{job_id,channel,resume_id?}|201 {id,status} initially saved|
+|GET /applications|status?|200 list of {id,job_id,status,deadline}|
+|GET /applications/{id}|none|200 {status,events,draft,attachment_id,source_url}|
+|POST /applications/{id}/events|{status,note?,confirmed}|201 {id,status,created_at}|
+
+Tasks move queued → running → succeeded or failed. Applications support saved, applied, interview, offer, rejected and withdrawn. Opening a portal or composing email never marks applied. No automatic sending endpoint.
+
+Example for GET /jobs/{id} with all required skills and no preferred skills listed
+
+```json
+{"title":"Backend Intern","employer":"Example","deadline":null,"eligibility":"pass","requirements":["python"],"score":96,"breakdown":{"required":1,"preferred":null,"semantic":0.8},"gaps":[],"apply_type":"external","source_url":"https://example.org/jobs/1","id":"11111111-1111-4111-8111-111111111111"}
+```
+
+Errors return {error:{code,message,request_id,fields?}}. Use 401 for expired login, 403 for CSRF failure, 404 for absent or inaccessible records, 409 for stale versions, 422 for invalid fields and 429 with Retry-After for throttling.

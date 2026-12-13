@@ -1,0 +1,26 @@
+﻿# Evaluation protocol
+All thresholds are targets. No performance results have been collected.
+
+## Reproducible pilot
+Recruit 10–20 consenting students. Include individual work, forks and team repositories. Ask two reviewers to independently label student-skill pairs, contribution links and levels 0–3. Resolve disagreements before scoring. Split by student with shared repositories kept together. Tune only on development examples. Record rule version, source SHA, job snapshot, student counts and raw denominators.
+
+|Measure|Calculation on held-out data|Target|
+|---|---|---|
+|Skill precision|correct supported skills / all predicted skills|≥85%|
+|Skill recall|correct supported skills / all labelled supported skills|≥75%|
+|Rating agreement|exact level matches / reviewed supported pairs, missing prediction counts as disagreement|≥80%|
+|Precision at five|mean relevant results in first five divided by five per student|≥80%|
+|Unsupported claims|review every exported factual claim against evidence or confirmed personal facts|0|
+
+Have students label blinded job pools before viewing ranks. Evaluate top five where at least five eligible jobs exist, report excluded students and count vacant slots as misses. Report undefined metrics as unavailable. Compare against simple keyword overlap.
+
+## Proposed ranking v0
+Exclude confirmed eligibility failures. Separate unknowns for review. Required and preferred coverage each average min(level / 2, 1) over listed skills, using zero for absent evidence. Semantic similarity is cosine clipped to [0,1]. Weight required 60%, preferred 25%, semantic 15%. Drop unavailable components, renormalize and round to nearest integer out of 100. Leave unranked if no mapped skills. The API example gives (60 + 12) / 75 = 96%. This is a fit score, never a hiring probability.
+
+## Regression gates
+1. A manifest-only Redis import and an untouched fork yield no personal rating. Repeated sync creates no extra evidence.
+2. Duplicate postings count once. A closed job disappears. A mismatched graduation year fails before scoring.
+3. Simulated Redis changes only the preview. Verify counts by rerunning ranking on a copied profile.
+4. Reject an invented performance statistic and a claim whose citation was removed. Confirm exported PDF text matches approved text.
+5. Verify login, job discovery, tailoring and manual tracking on mobile and desktop. Test another account cannot fetch a task or PDF. Repeat a status request and verify one event.
+6. Record p95 timings against REQUIREMENTS.md and run restore and deletion tests. Investigate failed gates before release.

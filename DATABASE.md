@@ -1,0 +1,48 @@
+﻿# PostgreSQL schema
+Use UUID primary keys, UTC timestamps and text enums with check constraints. Each table has id and created_at. Private rows carry user_id and use composite owner-aware references. Shared jobs have null user_id. Private imports never join the shared catalog.
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : owns
+  users ||--o{ tasks : starts
+  users ||--o{ repos : selects
+  repos ||--o{ evidence : yields
+  skills ||--o{ evidence : labels
+  users ||--o{ ratings : earns
+  skills ||--o{ ratings : describes
+  jobs ||--o{ sources : aggregates
+  jobs ||--o{ requirements : includes
+  skills ||--o{ requirements : maps
+  users ||--o{ matches : sees
+  jobs ||--o{ matches : receives
+  users ||--o{ resumes : edits
+  jobs o|--o{ resumes : targets
+  resumes ||--o{ claims : contains
+  claims ||--o{ citations : uses
+  evidence ||--o{ citations : supports
+  users ||--o{ applications : tracks
+  jobs ||--o{ applications : attracts
+  resumes o|--o{ applications : attaches
+  applications ||--o{ events : records
+```
+
+|Table|Main fields and constraints|
+|---|---|
+|users|github_id bigint unique, login, degree, grad_year smallint, location, role, encrypted_token, evidence_version int|
+|sessions|token_hash unique, expires_at, revoked_at|
+|tasks|kind, key, state, attempts, error_code, result_id, unique(user_id,kind,key)|
+|repos|github_id, full_name, head_sha, synced_at, unique(user_id,github_id)|
+|skills|slug unique, category, aliases text[], related_ids uuid[]|
+|evidence|repo_id, skill_id, sha, path, lines, kind, author_id, excluded bool, fingerprint unique per owner|
+|ratings|skill_id, level smallint 1–3, confidence, rationale, rule_version, unique(user_id,skill_id)|
+|jobs|title, employer, location, employment_type, experience, description, eligibility jsonb, deadline nullable, status, apply_type, embedding vector(384), revision|
+|sources|job_id, provider, external_key, url, last_seen, unique(provider,external_key) with owner-prefixed keys for imports|
+|requirements|job_id, skill_id, priority, original_text, unique(job_id,skill_id). Retain unmapped terms separately in job eligibility JSON|
+|matches|job_id, evidence_version, revision, model_version, eligibility, score numeric nullable, breakdown jsonb, unique(user_id,job_id)|
+|resumes|job_id nullable for master, version, sections jsonb, state, unique per owner, target and version including null targets|
+|claims|resume_id, text, kind, validation_state|
+|citations|claim_id, evidence_id, unique(claim_id,evidence_id)|
+|applications|job_id, resume_id nullable, status, channel, deadline_override, unique(user_id,job_id)|
+|events|application_id, previous_status, status, note, request_key unique per owner|
+
+Compute rating support from active evidence by owner and skill. Index evidence(user_id,skill_id), jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence drops citations and invalidates affected claims in the same transaction. Archive closed shared jobs referenced by applications.

@@ -1,0 +1,47 @@
+﻿# Delivery plan
+54 working days at four hours per day, six days per week. External approvals may extend this estimate.
+
+## Phase 0 · days 1–3
+1. Review the vision, scope and team-project example.
+2. Walk through the architecture, ER diagram, contracts and privacy controls.
+3. Review scoring fixtures, confirm the GitHub owner and visibility, create the remote and publish the backlog. Begin Phase 1 only after review.
+
+## Proposed GitHub milestones
+- M1 — Foundation Ready (day 7). Authentication, database and application skeleton.
+- M2 — Developer Skill Passport (day 20). GitHub analysis and evidence-backed skill graph. Your first independently demonstrable product.
+- M3 — Career Discovery Platform (day 31). Real job listings and personalized job matching.
+- M4 — Career Intelligence Platform (day 41). Skill gap recommendations and tailored resume generation.
+- M5 — Complete Student Copilot (day 46). End-to-end application workflow.
+- M6 — Public Release v1.0 (day 54). Deployed, evaluated and documented product.
+
+## Development issues
+Each row is a proposed issue. Include tests and update documentation in every change.
+
+|Phase|Days|Milestone|Title|Acceptance check|
+|---|---|---|---|---|
+|1|4–7|M1|Implement GitHub login and profile persistence|Log out, sign back in and verify the same profile with a new session|
+|2|8–12|M2|Build incremental repository sync|Run twice then delete a file and verify retired evidence|
+|3|13–20|M2|Implement attributable skill ratings|Pass team-project and dependency-only fixtures and link each rating to commits|
+|4|21–26|M3|Normalize permitted job feeds and manual imports|Merge duplicates, expire closed jobs and aim for 200 genuine active listings where available|
+|5|27–31|M3|Rank eligible jobs|Reproduce the API example and isolate uncertain eligibility|
+|6|32–35|M4|Simulate skill improvements|Show changed jobs and a project recommendation without mutating ratings|
+|7|36–41|M4|Validate and export tailored resumes|Block invented claims and verify PDF text|
+|8|42–46|M5|Track reviewed applications|Exercise email, portal and manual routes with history and reminders|
+|9|47–54|M6|Pilot and deploy the installable PWA|Record evaluation results, restore backup and test a public deployment|
+
+## Phase 1 sequence
+- Day 4 — Scaffold Next.js and FastAPI, Compose and environment templates. Verify web-to-API health check.
+- Day 5 — Set up PostgreSQL, pgvector, SQLAlchemy and Alembic. Test migrations up and down.
+- Day 6 — Implement OAuth, logout and protected profile endpoints. Test session invalidation.
+- Day 7 — Add onboarding, dashboard shell and CI. Run the returning-student scenario.
+
+## Initial taxonomy
+- Programming — Python, Java, JavaScript, TypeScript, C, C++
+- Frontend — React, Next.js, HTML, CSS, Tailwind
+- Backend — FastAPI, Flask, Django, Spring Boot, Express
+- Databases — PostgreSQL, MongoDB, MySQL, Redis, SQL
+- DevOps — Docker, Kubernetes, Jenkins, GitHub Actions, Git
+- AI/ML — NLP, PyTorch, scikit-learn, TensorFlow
+
+
+Phases 2 and 3 feed Phase 5 alongside Phase 4. Freeze canonical skill identifiers before matching. Postpone language model integration until evidence tests pass.

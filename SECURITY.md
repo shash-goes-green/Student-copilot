@@ -1,0 +1,9 @@
+﻿# Security and privacy requirements
+- Request minimal GitHub identity access. Read only selected public repositories. Bind OAuth state to a short-lived browser session, verify callback and rotate the session on login. Use Secure, HttpOnly, SameSite=Lax cookies, CSRF tokens and origin checks. Revoke on logout.
+- Derive ownership server-side for every query, task, citation and download. Workers recheck consent before fetching and committing. Test with two accounts. Rate-limit login, imports and expensive work per account and IP.
+- Keep tokens encrypted with separately managed keys. Use HTTPS. Keep secrets outside Git and logs. Log request IDs, durations and error codes only. Rotate exposed keys and invalidate affected sessions before restoring access.
+- Parse untrusted files in bounded workers without execution. Skip secrets, binaries, generated and vendor files. Store paths, commit links and derived observations. Discard raw files after parsing. Manual job URLs are links only. Restrict outbound fetching to configured providers.
+- Treat job and repository text as untrusted data. No external model receives personal content without opt-in. Escape resume text, disable renderer network access and delete temporary PDFs after download. Cache only static PWA assets.
+- Review recipient, draft, resume version and attachment before manual sending. Direct sending requires separate consent and provider approval. Never submit forms automatically.
+- Proposed retention policy removes disconnected evidence immediately, cancels pending access on deletion, purges account data within 24 hours and expires encrypted backup copies within 30 days. Reapply deletion records before restoring service. Test recovery before launch.
+- Before pilot, publish a privacy notice and private reporting contact. On incident, restrict affected flows, preserve minimal audit records, identify affected users and document remediation.

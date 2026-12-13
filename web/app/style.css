@@ -1,0 +1,6 @@
+body { margin: 0; background: #f3f5ef; color: #132e2a; font: 18px/1.6 system-ui, sans-serif; }
+main { max-width: 34rem; margin: 18vh auto; padding: 1.5rem; }
+small { font: bold .8rem monospace; letter-spacing: .12em; color: #286759; }
+h1 { font-size: clamp(2rem, 7vw, 3.8rem); letter-spacing: -.05em; margin: 1rem 0; line-height: 1.1; }
+a { display: inline-block; background: #134e42; color: white; padding: .7rem 1.3rem; border-radius: .5rem; margin-top: 1rem; }
+a:focus-visible { outline: 3px solid #a44100; outline-offset: 4px; }

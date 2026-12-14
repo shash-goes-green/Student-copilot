@@ -55,6 +55,42 @@ class SyncTest(SignedInCase):
                          {"app.py": "3"*40, "new.py": "4"*40})
         self.assertFalse(process_next(self.db))
 
+    def test_report_is_incremental_and_removed_with_selection(self):
+        def fixture(head, files):
+            replies = snapshot(head, files)
+            for entry in replies[2][0]["tree"]:
+                entry["size"] = 32
+            return replies
+
+        def saved():
+            return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
+
+        with patch("analysis.read_blob", side_effect=[b"fastapi==1", b"import pandas # raw_marker",
+                                                     b"import flask"]) as read:
+            self.run_job(fixture("a", {"requirements.txt": "1", "app.py": "2"}))
+            first = saved()
+            self.assertEqual([s["technologies"] for s in first["sources"]], [["FastAPI"], ["pandas"]])
+            self.assertNotIn("raw_marker", str(first))
+            self.run_job(fixture("b", {"requirements.txt": "1", "app.py": "3"}), "edit")
+            self.assertEqual(read.call_count, 3)
+            self.assertEqual(saved()["sources"][1]["technologies"], ["Flask"])
+            self.run_job(fixture("c", {"app.py": "3"}), "delete")
+            self.assertEqual(read.call_count, 3)
+            self.assertEqual(len(saved()["sources"]), 1)
+            self.assertNotIn("FastAPI", str(saved()))
+        with patch("analysis.read_blob", side_effect=HTTPException(502)):
+            self.assertEqual(self.run_job(fixture("d", {"app.py": "4"}), "fail")["state"], "queued")
+            self.assertEqual(self.db.scalar(sa.select(Repository.head_sha)), "c"*40)
+            self.assertEqual(saved()["sources"][0]["technologies"], ["Flask"])
+        self.client.delete("/api/v1/repos/" + self.repo["id"], headers=self.headers)
+        self.assertIsNone(self.db.scalar(sa.select(Repository.analysis)))
+
+    def test_existing_index_gets_analyzed_even_if_revision_matches(self):
+        self.db.execute(sa.update(Repository).values(head_sha="a"*40, file_index={"app.ts": "1"*40}))
+        self.db.commit()
+        self.run_job(snapshot("a", {"app.ts": "1"}))
+        self.assertEqual(self.db.scalar(sa.select(Repository.analysis))["languages"], {"TypeScript": 1})
+
     def test_preserve_previous_index_and_retry(self):
         self.run_job(snapshot("a", {"keep": "1"}))
         failed = self.run_job(snapshot("b", {}, True), "truncated")

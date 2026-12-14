@@ -62,6 +62,7 @@ class StorageTest(unittest.TestCase):
             command.upgrade(config, "head")
             self.assertTrue(sa.inspect(conn).has_table("tasks"))
             self.assertIn("file_index", [c["name"] for c in sa.inspect(conn).get_columns("repos")])
+            self.assertIn("analysis", [c["name"] for c in sa.inspect(conn).get_columns("repos")])
             self.assertTrue(sa.inspect(conn).has_table("sessions"))
             self.assertTrue(sa.inspect(conn).has_table("repos"))
 

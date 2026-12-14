@@ -50,7 +50,8 @@ def available(item, user):
 def summary(github_id, full_name, saved):
     return dict(id=saved.id if saved else None, github_id=github_id, full_name=full_name,
                 selected=saved is not None, head_sha=saved.head_sha if saved else None,
-                synced_at=saved.synced_at if saved else None)
+                synced_at=saved.synced_at if saved else None,
+                analysis=saved.analysis if saved else None)
 
 
 @router.get("")

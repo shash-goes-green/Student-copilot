@@ -1,4 +1,4 @@
-"""Queue student-owned requests and compare public Git trees without downloading file contents."""
+"""Compare selected public Git trees and analyze a bounded sample of pinned files."""
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from analysis import VERSION, analyze
 from database import Repository, Task, User, get_session
 from identity import authenticated, limit
 from repositories import available, github
@@ -124,18 +125,21 @@ def inspect_repo(user, repo):
     except (KeyError, TypeError, IndexError):
         raise SyncFailure("invalid_response") from None
     old = repo.file_index or {}
-    if head == repo.head_sha and repo.file_index is not None:
+    prior = repo.analysis if repo.analysis and repo.analysis.get("version") == VERSION else {}
+    if head == repo.head_sha and repo.file_index is not None and prior:
         files = old
+        report = prior
     else:
         tree, _ = github(user, root + "/git/trees/" + tree_id, recursive="1")
         files = file_index(tree)
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
+        report = analyze(user, root, files, tree["tree"], prior)
     stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
                  files=len(files), added=len(files.keys() - old.keys()),
                  removed=len(old.keys() - files.keys()),
                  modified=sum(files[p] != old[p] for p in files.keys() & old.keys()))
-    return files, stats
+    return files, stats, report
 
 
 def process_next(db):
@@ -179,10 +183,10 @@ def process_next(db):
             raise SyncFailure("newer_sync")
         checked = datetime.now(timezone.utc)
         for row in rows:
-            row.file_index, stats = updates[row.id]
+            row.file_index, stats, row.analysis = updates[row.id]
             row.head_sha = stats["head_sha"]
             row.synced_at = checked
-        task.result = [dict(stats, synced_at=checked.isoformat()) for _, stats in updates.values()]
+        task.result = [dict(stats, synced_at=checked.isoformat()) for _, stats, _ in updates.values()]
         task.state, task.error_code = "succeeded", None
     except SyncFailure as exc:
         task.state, task.error_code = "failed", str(exc)

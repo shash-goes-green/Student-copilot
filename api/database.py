@@ -58,6 +58,7 @@ class Repository(Base):
     head_sha = sa.Column(sa.Text)
     synced_at = sa.Column(sa.DateTime(timezone=True))
     file_index = sa.Column(sa.JSON)
+    analysis = sa.Column(sa.JSON)
 
 
 class Task(Base):
@@ -112,5 +113,7 @@ def ready():
                AND to_regclass('public.roles') IS NOT NULL
                AND to_regclass('public.user_target_roles') IS NOT NULL
                AND to_regclass('public.tasks') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema='public' AND table_name='repos' AND column_name='analysis')
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')
         """))

@@ -77,6 +77,44 @@ class SignedInCase(unittest.TestCase):
         return result.json()
 
 class IdentityTest(SignedInCase):
+    def test_ranked_roles_survive_login_and_stay_private(self):
+        first = self.login()
+        self.assertEqual(first["target_roles"], [])
+        self.assertIn("Backend Developer", [r["name"] for r in first["role_options"]])
+        choices = ["Backend Dev", "  Robotics   Intern ", "Data Engineer", "QA Engineer", "DevOps"]
+        saved = self.client.patch(ME, headers=self.headers, json={"target_roles": choices}).json()
+        expected = ["Backend Developer", "Robotics Intern", "Data Engineer", "QA Engineer", "DevOps Engineer"]
+        self.assertEqual(saved["target_roles"], expected)
+        self.assertEqual(saved["role"], expected[0])
+        self.assertEqual(self.client.patch(ME, headers=self.headers, json={"role": "Tester"}).status_code, 409)
+        self.client.patch(ME, headers=self.headers, json={"location": "Pune"})
+        self.assertEqual(self.login()["target_roles"], expected)
+        changed = [expected[1], expected[0]]
+        updated = self.client.patch(ME, headers=self.headers, json={"target_roles": changed}).json()
+        self.assertEqual(updated["role"], changed[0])
+        self.assertEqual(updated["target_roles"], changed)
+        self.account(77, "other")
+        other = self.login()
+        self.assertEqual(other["target_roles"], [])
+        self.assertNotIn("Robotics Intern", str(other["role_options"]))
+        self.account(42, "student")
+        self.assertEqual(self.login()["target_roles"], changed)
+
+    def test_reject_invalid_role_sets_atomically(self):
+        self.login()
+        self.client.patch(ME, headers=self.headers, json={"role": "Original"})
+        for invalid in ([], None, [" "], ["x"*121], ["x", 9], ["a"]*6,
+                        ["Backend Developer", "backend ENGINEER"], ["Test  Dev", " test dev "]):
+            response = self.client.patch(ME, headers=self.headers,
+                json={"target_roles": invalid, "degree": "Changed"})
+            self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.patch(ME, headers=self.headers,
+            json={"role": "x", "target_roles": ["test"]}).status_code, 422)
+        self.assertEqual(self.client.patch(ME, json={"target_roles": ["test"]}).status_code, 403)
+        after = self.client.get(ME).json()
+        self.assertIsNone(after["degree"])
+        self.assertEqual(after["target_roles"], ["Original"])
+
     def test_returning_student(self):
         self.assertEqual(self.client.get(ME).status_code, 401)
         first = self.login()

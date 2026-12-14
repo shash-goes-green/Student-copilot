@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from database import LoginSession, User, get_session
+from database import LoginSession, User, Role, TargetRole, get_session
 
 router = APIRouter(prefix="/api/v1")
 ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000")
@@ -145,20 +145,60 @@ class Profile(BaseModel):
     grad_year: int | None = Field(None, ge=1900, le=2100)
     location: str | None = Field(None, min_length=1, max_length=120)
     role: str | None = Field(None, min_length=1, max_length=120)
+    target_roles: list[str] = Field(default_factory=list, min_length=1, max_length=5)
+
+
+def preferences(db, user_id):
+    return db.scalars(sa.select(TargetRole.name).where(
+        TargetRole.user_id == user_id).order_by(TargetRole.priority)).all()
+
+
+def save_roles(db, user, titles):
+    catalog = {label.casefold(): role for role in db.scalars(sa.select(Role))
+               for label in [role.name, *role.aliases]}
+    choices = {}
+    for title in titles:
+        clean = " ".join(title.split())
+        if not clean or len(clean) > 120 or "\x00" in clean:
+            raise HTTPException(422, "Enter a role between 1 and 120 characters")
+        standard = catalog.get(clean.casefold())
+        name = standard.name if standard else clean
+        key = name.casefold()
+        if key in choices:
+            raise HTTPException(422, "Choose distinct roles")
+        choices[key] = TargetRole(id=uuid4(), user_id=user.id, name=name, name_key=key,
+            priority=len(choices)+1, role_id=standard.id if standard else None)
+    db.execute(sa.delete(TargetRole).where(TargetRole.user_id == user.id))
+    db.add_all(choices.values())
+    user.role = next(iter(choices.values())).name if choices else None
 
 
 @router.get("/me")
 def me(auth=Depends(authenticated), db: Session = Depends(get_session)):
     current, csrf = auth
     user = db.get(User, current.user_id)
-    return dict(id=user.id, login=user.login, csrf_token=csrf,
-                **Profile.model_validate(user, from_attributes=True).model_dump())
+    options = [dict(name=r.name, aliases=r.aliases)
+               for r in db.scalars(sa.select(Role).order_by(Role.name))]
+    return dict(id=user.id, login=user.login, csrf_token=csrf, degree=user.degree,
+                grad_year=user.grad_year, location=user.location, role=user.role,
+                target_roles=preferences(db, user.id), role_options=options)
 
 
 @router.patch("/me")
 def update(profile: Profile, auth=Depends(authenticated), db: Session = Depends(get_session)):
-    user = db.get(User, auth[0].user_id)
-    for key, value in profile.model_dump(exclude_unset=True).items():
+    user = db.get(User, auth[0].user_id, with_for_update=True)
+    changes = profile.model_dump(exclude_unset=True)
+    if "target_roles" in changes:
+        if "role" in changes:
+            raise HTTPException(422, "Use one role format")
+        save_roles(db, user, changes.pop("target_roles"))
+    elif "role" in changes:
+        legacy = changes.pop("role")
+        if legacy != user.role:
+            if len(preferences(db, user.id)) > 1:
+                raise HTTPException(409, "Update the full role list")
+            save_roles(db, user, [legacy] if legacy else [])
+    for key, value in changes.items():
         setattr(user, key, value)
     db.commit()
     return me(auth, db)

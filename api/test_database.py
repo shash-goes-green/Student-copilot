@@ -9,7 +9,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
-from database import User, LoginSession
+from database import User, LoginSession, Repository
 from main import app
 
 
@@ -27,13 +27,20 @@ class StorageTest(unittest.TestCase):
             conn.execute(sa.insert(LoginSession).values(id=uuid4(), user_id=uid,
                          token_hash="sample", expires_at=datetime.now(timezone.utc)))
             self.assertEqual(conn.scalar(sa.select(User.login)), "demo")
+            repo = dict(user_id=uid, github_id=9, full_name="demo/sample")
+            conn.execute(sa.insert(Repository).values(id=uuid4(), **repo))
+            with self.assertRaises(sa.exc.IntegrityError):
+                conn.execute(sa.insert(Repository).values(id=uuid4(), **repo))
             conn.execute(sa.delete(User))
+            self.assertIsNone(conn.scalar(sa.select(Repository.id)))
             self.assertIsNone(conn.scalar(sa.select(LoginSession.id)))
             command.downgrade(config, "base")
             self.assertFalse(sa.inspect(conn).has_table("users"))
             self.assertFalse(sa.inspect(conn).has_table("sessions"))
+            self.assertFalse(sa.inspect(conn).has_table("repos"))
             command.upgrade(config, "head")
             self.assertTrue(sa.inspect(conn).has_table("sessions"))
+            self.assertTrue(sa.inspect(conn).has_table("repos"))
 
     def test_readiness(self):
         with TestClient(app) as client, patch("database.ready") as check:

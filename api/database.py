@@ -23,6 +23,18 @@ class User(Base):
     evidence_version = sa.Column(sa.Integer, nullable=False, server_default="0")
 
 
+class Repository(Base):
+    __tablename__ = "repos"
+    __table_args__ = (sa.UniqueConstraint("user_id", "github_id", name="uq_repo_owner_github"),)
+    id = sa.Column(sa.Uuid, primary_key=True, server_default=sa.text("gen_random_uuid()"))
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    user_id = sa.Column(sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    github_id = sa.Column(sa.BigInteger, nullable=False)
+    full_name = sa.Column(sa.Text, nullable=False)
+    head_sha = sa.Column(sa.Text)
+    synced_at = sa.Column(sa.DateTime(timezone=True))
+
+
 class LoginSession(Base):
     __tablename__ = "sessions"
     id = sa.Column(sa.Uuid, primary_key=True, server_default=sa.text("gen_random_uuid()"))
@@ -51,5 +63,6 @@ def ready():
         return conn.scalar(sa.text("""
             SELECT to_regclass('public.users') IS NOT NULL
                AND to_regclass('public.sessions') IS NOT NULL
+               AND to_regclass('public.repos') IS NOT NULL
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')
         """))

@@ -64,6 +64,35 @@ npm.cmd run dev
 
 The server uses API_ORIGIN (default http://127.0.0.1:8000). The live test needs the running API. Stop the API and click Check again to verify the failure state.
 
+## Day 6 · GitHub login
+
+Use [localhost](http://localhost:3000) consistently in a browser that supports Secure cookies on localhost. Switching between localhost and 127.0.0.1 breaks the browser session. Use HTTPS outside local development.
+
+1. [Register a GitHub OAuth App](https://github.com/settings/applications/new) under your account. A temporary name such as Student Copilot Local is fine. Leave device flow off.
+2. Set the homepage to `http://localhost:3000` and the authorization callback to `http://localhost:3000/api/v1/auth/github/callback`. For a custom WEB_PORT, change both URLs to match.
+3. Generate a client secret. Add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as separate key=value lines in the existing root .env. Preserve POSTGRES_PASSWORD. Keep values out of chat, Git, terminal history and screenshots. Only the API container receives the GitHub settings.
+4. Run `docker compose up -d --build --wait` from the project root. After credential-only changes, `docker compose up -d --wait api` suffices. Avoid printing the resolved Compose configuration or callback URLs with query strings.
+5. Choose **Continue with GitHub**, approve access, save a degree and target role, then sign out. Open /api/v1/me on the web origin and expect 401. Sign in again and confirm the profile is still there.
+
+### How sign-in works
+
+Next.js forwards only the account routes to FastAPI, keeping browser requests on the same origin. GitHub handles the password. A temporary cookie and one-time state connect the callback to the browser that started login. PKCE pairs a public challenge with a private verifier so FastAPI can redeem the login code. FastAPI requests no extra scopes, reads the public account ID and username, and discards the GitHub token. See [GitHub's OAuth flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps).
+
+PostgreSQL stores a hash of a new random session token. The browser keeps the token in an HttpOnly cookie. The profile page sends a separate CSRF token on writes, and the server checks the browser origin. Logout revokes the database session and clears the cookie. Profile data remains attached to the numeric GitHub ID.
+
+Pending logins and rate limits live in one API process. Restarting it cancels unfinished logins. The local proxy shares a login limit across its users. Before deploying multiple instances, move this state to shared storage and configure trusted client IP forwarding.
+
+### Automated checks
+
+From the project root in PowerShell with the containers running, run the following. The identity tests simulate GitHub and never require real credentials. The final test starts an isolated Next server inside the web container and checks cookie and redirect forwarding.
+
+```powershell
+docker compose exec -T api python -m unittest
+$env:LIVE_API = "1"
+npm.cmd --prefix web test
+Get-Content -Raw web/identity.test.mjs | docker compose exec -T web node --input-type=module -
+```
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

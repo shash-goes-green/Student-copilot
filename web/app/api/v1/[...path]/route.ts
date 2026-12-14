@@ -1,0 +1,51 @@
+import { NextRequest } from "next/server";
+
+const routes: Record<string, string[]> = {
+  "auth/github": ["GET"],
+  "auth/github/callback": ["GET"],
+  me: ["GET", "PATCH"],
+  logout: ["POST"],
+};
+
+async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const path = (await context.params).path.join("/");
+  if (!Object.hasOwn(routes, path) || !routes[path].includes(request.method)) {
+    return new Response(null, { status: 404 });
+  }
+  const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");
+  if (path === "auth/github/callback") url.search = request.nextUrl.search;
+  const headers = new Headers();
+  for (const key of ["origin", "x-csrf-token", "idempotency-key", "content-type"]) {
+    const value = request.headers.get(key);
+    if (value) headers.set(key, value);
+  }
+  headers.set("cookie", request.cookies.getAll()
+    .filter(c => ["__Host-student", "__Host-github"].includes(c.name))
+    .map(c => c.name + "=" + encodeURIComponent(c.value)).join("; "));
+
+  const output = new Headers({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  let result;
+  try {
+    result = await fetch(url, {
+      method: request.method, headers, redirect: "manual", cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+      body: request.method === "PATCH" ? await request.text() : undefined,
+    });
+  } catch {
+    result = new Response(null, { status: 502 });
+  }
+  if (path.startsWith("auth/") && result.status !== 302) {
+    const reason = path === "auth/github" && result.status === 503 ? "setup" :
+      result.status === 429 ? "limit" : "failed";
+    output.set("Location", "/?signin=" + reason);
+    return new Response(null, { status: 303, headers: output });
+  }
+  for (const key of ["location", "content-type", "retry-after"]) {
+    const value = result.headers.get(key);
+    if (value) output.set(key, value);
+  }
+  for (const cookie of result.headers.getSetCookie()) output.append("Set-Cookie", cookie);
+  return new Response(result.body, { status: result.status, headers: output });
+}
+
+export { forward as GET, forward as PATCH, forward as POST };

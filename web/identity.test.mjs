@@ -1,0 +1,66 @@
+// Run against a production Next build. The fake API listens on loopback only.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+
+test("Next forwards OAuth redirects, both cookies and authenticated writes", {timeout: 30000}, async t => {
+  const requests = [];
+  const api = createServer((req, res) => {
+    requests.push({ url: req.url, headers: req.headers, method: req.method });
+    if (req.url === "/api/v1/auth/github") {
+      res.writeHead(302, { Location: "https://github.com/login/oauth/authorize?state=demo",
+        "Set-Cookie": "__Host-github=flow; Path=/; Secure; HttpOnly; SameSite=Lax" });
+    } else if (req.url.startsWith("/api/v1/auth/github/callback")) {
+      res.writeHead(302, { Location: "http://localhost:3000/dashboard", "Set-Cookie": [
+        "__Host-github=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax",
+        "__Host-student=session; Path=/; Secure; HttpOnly; SameSite=Lax",
+      ] });
+    } else if (req.url === "/api/v1/logout") {
+      res.writeHead(204, { "Set-Cookie": "__Host-student=; Max-Age=0; Path=/; Secure; HttpOnly" });
+    } else {
+      res.writeHead(401);
+    }
+    res.end();
+  });
+  api.listen(0, "127.0.0.1");
+  await once(api, "listening");
+  t.after(() => api.close());
+  const port = 31987;
+  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start",
+    "-H", "127.0.0.1", "-p", String(port)], {
+    env: { ...process.env, API_ORIGIN: "http://127.0.0.1:" + api.address().port },
+    stdio: "inherit",
+  });
+  t.after(() => server.kill());
+  const call = (route, options) => fetch("http://127.0.0.1:" + port + "/api/v1/" + route,
+    { redirect: "manual", ...options });
+  for (let i = 0; i < 100; i++) {
+    if (server.exitCode !== null) assert.fail("Next exited during startup");
+    try { await call("me"); break; } catch { await wait(150); }
+  }
+  const start = await call("auth/github");
+  assert.equal(start.status, 302);
+  assert.match(start.headers.get("location"), /^https:\/\/github\.com\//);
+  assert.match(start.headers.get("set-cookie"), /__Host-github=flow/);
+  const callback = await call("auth/github/callback?state=demo&code=sample", {
+    headers: { cookie: "__Host-github=flow; unrelated=private" }
+  });
+  assert.equal(requests.at(-1).headers.cookie, "__Host-github=flow");
+  assert.equal(requests.at(-1).url, "/api/v1/auth/github/callback?state=demo&code=sample");
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.getSetCookie().length, 2);
+  assert.match(callback.headers.get("set-cookie"), /__Host-student=session/);
+  const logout = await call("logout", { method: "POST", headers: {
+    origin: "http://localhost:3000", cookie: "__Host-student=session",
+    "x-csrf-token": "demo", "idempotency-key": "unique"
+  } });
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal(requests.at(-1).headers["x-csrf-token"], "demo");
+  assert.equal(requests.at(-1).headers.origin, "http://localhost:3000");
+  assert.equal(requests.at(-1).headers["idempotency-key"], "unique");
+  assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");
+});

@@ -9,9 +9,41 @@ type Repo = {
   selected: boolean;
   head_sha: string | null;
   synced_at: string | null;
+  analysis: {
+    languages: Record<string, number>;
+    sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
+    skipped: number;
+  } | null;
 };
 type Page = { items: Repo[]; next_cursor: number | null };
 type View = "public" | "saved";
+
+function ProjectReport({ repo }: { repo: Repo }) {
+  const report = repo.analysis;
+  if (!report || !repo.head_sha) return null;
+  const languages = Object.entries(report.languages);
+  const recognized = report.sources.filter(source => source.technologies.length > 0);
+  return <details className="report">
+    <summary>Project technologies</summary>
+    <p>These findings describe the project. Individual contributions haven’t been assessed.</p>
+    <h4>Languages by file extension</h4>
+    <div className="languages">{languages.length ? languages.map(([name, count]) =>
+      <span key={name}>{name} · {count}</span>) : "No recognized extensions."}</div>
+    <h4>Dependencies and imports</h4>
+    {recognized.length ? recognized.map(source => {
+      const path = source.path.split("/").map(encodeURIComponent).join("/");
+      return <div className="finding" key={source.path}>
+        <strong>{source.technologies.join(", ")}</strong>
+        <div>{source.kind === "dependency" ? "Declared in " : "Imported in "}
+          <a href={`https://github.com/${repo.full_name}/blob/${repo.head_sha}/${path}`}
+            target="_blank" rel="noreferrer">{source.path}</a>
+        </div>
+      </div>;
+    }) : <p>No recognized packages in the files checked.</p>}
+    <p>{report.sources.length} {report.sources.length === 1 ? "file" : "files"} parsed ·{" "}
+      {report.skipped} eligible {report.skipped === 1 ? "file" : "files"} skipped</p>
+  </details>;
+}
 
 function failure(response: Response) {
   switch (response.status) {
@@ -33,6 +65,7 @@ export default function Projects({ csrf }: { csrf: string }) {
   useEffect(() => () => polling.current?.abort(), []);
 
   async function sync(repo: Repo) {
+    if (!view) return;
     const controller = new AbortController();
     polling.current = controller;
     const signal = controller.signal;
@@ -66,15 +99,13 @@ export default function Projects({ csrf }: { csrf: string }) {
         }
         if (task.state === "succeeded") {
           const result = task.result[0];
-          setPage(current => current && ({ ...current, items: current.items.map(item =>
-            item.id === repo.id ? { ...item, head_sha: result.head_sha, synced_at: result.synced_at } : item) }));
           const summary = result.head_sha === result.previous_sha ? "Already up to date." :
             result.previous_sha ? result.added + " added, " + result.modified + " modified, " + result.removed + " removed." :
               result.files + " files indexed.";
-          setMessage(repo.full_name + " · " + summary);
+          await load(view, cursor, repo.full_name + " · " + summary);
           return;
         }
-        setMessage(task.state === "running" ? "Checking the latest GitHub commit…" :
+        setMessage(task.state === "running" ? "Checking the commit and analyzing project files…" :
           task.attempts ? "Waiting to retry at " + new Date(task.retry_at).toLocaleTimeString() :
           "Sync queued for " + repo.full_name + "…");
         await new Promise(resolve => setTimeout(resolve, Math.min(500 * 2 ** attempt, 4000)));
@@ -87,7 +118,7 @@ export default function Projects({ csrf }: { csrf: string }) {
     }
   }
 
-  async function load(mode: View, number = 1) {
+  async function load(mode: View, number = 1, success = "") {
     setBusy(true);
     setView(mode);
     setCursor(number);
@@ -99,7 +130,7 @@ export default function Projects({ csrf }: { csrf: string }) {
       if (!response.ok) return setMessage(failure(response));
       const data: Page = await response.json();
       setPage(data);
-      setMessage(data.items.length ? "" : mode === "saved" ?
+      setMessage(data.items.length ? success : mode === "saved" ?
         "No selections yet. Browse your public repositories to choose a project." :
         "No public repositories found on this page. Only repositories you own can be listed.");
     } catch {
@@ -125,7 +156,8 @@ export default function Projects({ csrf }: { csrf: string }) {
         await load("saved", page.items.length === 1 && cursor > 1 ? cursor - 1 : cursor);
         return;
       }
-      const updated = remove ? { ...repo, selected: false, id: null } : await response.json();
+      const updated = remove ? { ...repo, selected: false, id: null, analysis: null,
+        head_sha: null, synced_at: null } : await response.json();
       setPage({ ...page, items: page.items.map(item => item.github_id === repo.github_id ? updated : item) });
       setMessage(repo.full_name + (remove ? " removed from your selections." : " selected."));
     } catch {
@@ -138,7 +170,7 @@ export default function Projects({ csrf }: { csrf: string }) {
   return <section className="panel projects" aria-labelledby="projects-title">
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
-    <p>Select a public repository you own, then sync to check its latest commit and file changes. Your GitHub files stay untouched.</p>
+    <p>Sync a selected public project to check file changes and identify technologies. Each sync can read up to six small dependency files or Python files. We keep the findings and discard file contents.</p>
     <div className="project-actions">
       <button className="primary" disabled={busy} aria-pressed={view === "public"}
         onClick={() => load("public")}>Browse public repositories</button>
@@ -168,6 +200,7 @@ export default function Projects({ csrf }: { csrf: string }) {
             aria-label={(repo.selected ? "Remove " : "Select ") + repo.full_name}
             onClick={() => toggle(repo)}>{repo.selected ? "Remove" : "Select"}</button>
           </div>
+          {repo.selected && <ProjectReport repo={repo} />}
         </li>)}
       </ul>
       {(cursor > 1 || page.next_cursor) && <div className="row">

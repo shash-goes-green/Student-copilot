@@ -34,8 +34,8 @@ erDiagram
 |roles|name unique, aliases JSON. Shared suggestions only|
 |user_target_roles|user_id, role_id nullable, name, name_key, priority 1–5, unique(user_id,priority), unique(user_id,name_key)|
 |sessions|token_hash unique, expires_at, revoked_at|
-|tasks|kind, key, state, attempts, error_code, result_id, unique(user_id,kind,key)|
-|repos|github_id, full_name, head_sha, synced_at, unique(user_id,github_id)|
+|tasks|kind, key, state, attempts, due_at, error_code, selections JSON, result JSON, unique(user_id,kind,key)|
+|repos|github_id, full_name, head_sha, synced_at, file_index JSON mapping paths to blob identifiers, unique(user_id,github_id)|
 |skills|slug unique, category, aliases text[], related_ids uuid[]|
 |evidence|repo_id, skill_id, sha, path, lines, kind, author_id, excluded bool, fingerprint unique per owner|
 |ratings|skill_id, level smallint 1–3, confidence, rationale, rule_version, unique(user_id,skill_id)|

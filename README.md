@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0003_target_roles and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0004_sync and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -117,9 +117,9 @@ For the manual browser check, try an empty submission, finish onboarding, edit a
 
 After signing in, find **GitHub projects** below the setup form or dashboard. Choose **Browse public repositories** to fetch ten names at a time. Use **Select** to save a project, reload and open **My selections** to check it was saved. **Remove** clears the local selection and leaves GitHub untouched.
 
-The browser talks to FastAPI through Next.js. FastAPI uses the signed-in student's GitHub username and checks the numeric owner ID. The [public repository endpoint](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user) lists repositories owned by this account. Organization projects and projects owned by teammates are outside this first version. The app requests public metadata only when browsing or selecting. GitHub's [unauthenticated request limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is shared by clients on the same public IP. Saved selections can still be viewed and removed locally.
+The browser talks to FastAPI through Next.js. FastAPI uses the signed-in student's GitHub username and checks the numeric owner ID. The [public repository endpoint](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user) lists repositories owned by this account. Organization projects and projects owned by teammates are outside this first version. GitHub's [unauthenticated request limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is shared by clients on the same public IP. Saved selections can still be viewed and removed locally.
 
-The repos table stores one row per student and selected GitHub repository. Repeated selections reuse the same row. A saved name reflects the last selection and may become stale if ownership or visibility changes. Recheck access before any future sync. File imports, commit analysis and skill scoring are separate later steps.
+The repos table stores one row per student and selected GitHub repository. Repeated selections reuse the same row. A saved name may become stale if ownership or visibility changes. The worker rechecks access for each sync.
 
 ## Day 8.5 · Career preferences
 
@@ -128,6 +128,22 @@ On [the setup form](http://localhost:3000/onboarding) or through **Edit profile*
 The roles table holds shared suggestions. Each student has an ordered list in user_target_roles. A standard choice links to the shared catalog, so two students can choose the same role independently. A custom title stays on that student's row. Priority 1 is primary. The API replaces the list in one database transaction so invalid changes leave the original order intact.
 
 Migration 0003_target_roles copies a previous role to first place and leaves an empty profile empty. The original users.role column mirrors the primary for older clients. Downgrading to 0002_repos retains only the primary role. Back up preferences before any downgrade.
+
+## Day 9 · Check a repository for changes
+
+Start the full stack with `docker compose up -d --build --wait`. In [the workspace](http://localhost:3000), select a public project, open **My selections** and choose **Sync**. The first successful check shows a file count and a link to the commit. Repeat the check without changing the project to see **Already up to date**. Refresh the list to see the last successful time after leaving the page.
+
+### Follow the code in VS Code
+
+1. [projects.tsx](web/app/projects.tsx) sends the selected GitHub ID and polls for progress. A request key lets the API recognize a repeated submission.
+2. [sync.py](api/sync.py) checks the signed-in student and records a queued task in PostgreSQL. The browser gets a task ID immediately.
+3. [worker.py](api/worker.py) uses Celery Beat and Redis to wake the worker every three seconds. The worker claims a due task and verifies the project is still selected, public and owned by the student.
+4. The worker reads the [default branch commit](https://docs.github.com/en/rest/commits/commits#list-commits). A commit SHA identifies one revision. If it changes, the worker fetches the [Git tree](https://docs.github.com/en/rest/git/trees#get-a-tree) for that exact revision. Each file has its own identifier. A new path counts as added, a missing path counts as removed and a different identifier at the same path counts as modified. A rename counts as a removal and an addition.
+5. [database.py](api/database.py) defines the saved path-to-identifier map. The worker saves the new index, commit, time and result together. A failed check leaves the last complete index intact.
+
+This version records metadata only. It skips symlinks, common generated directories, credential filenames and some binary extensions. No file bodies are downloaded or executed. Truncated trees and trees above 20,000 entries are rejected. Removing a project deletes its local index. Completed task summaries remain in the local database.
+
+Run the focused tests with `docker compose exec -T api python -m unittest test_sync`. Run the PostgreSQL checks with `docker compose exec -T api python -m unittest postgres_identity`. The worker and Redis must be running for browser syncs.
 
 ## Git in this workspace
 

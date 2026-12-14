@@ -57,6 +57,12 @@ GitHub Actions [run 49360560321](https://github.com/shash-goes-green/Student-cop
 
 Added one to five ranked preferences, searchable suggestions, aliases and private custom titles. Verified migration, duplicate checks, profile isolation, reordering, cancellation and persistence. Tested the form at 360, 768 and 1440 px. Role-specific scoring and recommendations remain later milestones.
 
+GitHub Actions [run 49362457380](https://github.com/shash-goes-green/Student-copilot/actions/runs/49362457380) passed for Day 8.5 commit 49ef947 on main.
+
+## Day 9 · Repository revision checks
+
+Verified the first and repeated sync through the live browser, Celery, Redis, GitHub and PostgreSQL. Automated fixtures cover additions, edits, deletions, incomplete results, retries, request replay, cross-account isolation and removal before processing. Source parsing and evidence retirement are later Phase 2 work.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

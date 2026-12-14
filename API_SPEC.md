@@ -9,10 +9,10 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 |PATCH /me|degree?, grad_year?, location?, target_roles? or legacy role?|200 updated profile|
 |POST /logout|none|204|
 |DELETE /me|recent sign-in|204 access revoked and deletion scheduled|
-|GET /repos|cursor?,limit?,selected?|200 list of {id?,github_id,full_name,selected,head_sha}|
+|GET /repos|cursor?,limit?,selected?|200 list of {id?,github_id,full_name,selected,head_sha,synced_at}|
 |PUT /repos/{github_id}|{name} without owner prefix|200 verified selection with local id|
 |POST /sync|{github_ids}|202 {task_id}|
-|GET /tasks/{id}|none|200 {state,result_id?,error_code?}|
+|GET /tasks/{id}|none|200 {state,result,error_code,attempts,retry_at}|
 |DELETE /repos/{id}|local repo UUID|204|
 |GET /skills|none|200 list of {slug,level,confidence,rationale,related}|
 |GET /skills/{slug}/evidence|none|200 list of {id,repo_id,path,sha,lines,url,kind,excluded}|
@@ -58,3 +58,9 @@ The legacy role field reflects the primary title. Sending both formats returns 4
 GET /repos lists public repositories owned by the signed-in GitHub account. Pass selected=true to read saved selections from PostgreSQL even if GitHub is unavailable. Cursor is a one-based page number. Keep the same limit when following next_cursor. A null cursor ends the list.
 
 PUT uses the numeric GitHub ID and verifies the public repository name and owner with GitHub. Repeating it returns the same local UUID. DELETE uses that UUID and removes only the caller's selection. Both writes require Origin and X-CSRF-Token. A missing or inaccessible repository returns 404, rate limiting returns 429 with Retry-After and upstream failure returns 502. Selection does not trigger /sync. head_sha remains null until a successful sync.
+
+## Day 9 sync
+
+POST /sync accepts one to five distinct positive GitHub repository IDs already selected by the caller. Include Origin, X-CSRF-Token and an Idempotency-Key of 1–128 letters, digits, dots, underscores, colons or hyphens. The same key and ID set return the original task ID. Changing the set returns 409. An unselected project or another student's task returns 404.
+
+Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in UTC. A successful result is a list of {github_id,head_sha,previous_sha,synced_at,files,added,modified,removed}. A batch commits together. Failed tasks return an error_code and leave all previous indexes untouched.

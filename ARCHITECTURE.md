@@ -5,10 +5,10 @@ Use one modular Python backend with a separate worker process. Shared SQL transa
 flowchart TD
   UI["Next.js PWA"] -->|same origin /api| API["FastAPI"]
   API -->|session and data| DB[("PostgreSQL + pgvector")]
-  API -->|task ID| Q["Redis queue"]
-  Beat["Celery Beat"] --> Q
+  API -->|durable requests| DB
+  Beat["Celery Beat"] -->|wake worker| Q["Redis queue"]
   Q --> W["Celery worker"]
-  W --> DB
+  W -->|claim work and save results| DB
   W --> Sources["GitHub and permitted boards"]
   W --> PDF["PDF renderer"]
   API --> Auth["GitHub OAuth"]

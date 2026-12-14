@@ -57,6 +57,27 @@ class Repository(Base):
     full_name = sa.Column(sa.Text, nullable=False)
     head_sha = sa.Column(sa.Text)
     synced_at = sa.Column(sa.DateTime(timezone=True))
+    file_index = sa.Column(sa.JSON)
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        sa.UniqueConstraint("user_id", "kind", "key", name="uq_task_key"),
+        sa.CheckConstraint("state IN ('queued','running','succeeded','failed')", name="ck_task_state"),
+        sa.Index("ix_task_due", "state", "due_at"),
+    )
+    id = sa.Column(sa.Uuid, primary_key=True, server_default=sa.text("gen_random_uuid()"))
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    user_id = sa.Column(sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind = sa.Column(sa.Text, nullable=False)
+    key = sa.Column(sa.Text, nullable=False)
+    state = sa.Column(sa.Text, nullable=False, default="queued")
+    attempts = sa.Column(sa.Integer, nullable=False, default=0)
+    due_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    selections = sa.Column(sa.JSON, nullable=False)
+    result = sa.Column(sa.JSON)
+    error_code = sa.Column(sa.Text)
 
 
 class LoginSession(Base):
@@ -90,5 +111,6 @@ def ready():
                AND to_regclass('public.repos') IS NOT NULL
                AND to_regclass('public.roles') IS NOT NULL
                AND to_regclass('public.user_target_roles') IS NOT NULL
+               AND to_regclass('public.tasks') IS NOT NULL
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')
         """))

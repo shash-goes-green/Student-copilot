@@ -24,7 +24,7 @@ LOGOUT = "/api/v1/logout"
 
 
 class SignedInCase(unittest.TestCase):
-    def setUp(self):
+    def setup_database(self):
         engine = sa.create_engine("sqlite://", poolclass=StaticPool,
                                   connect_args={"check_same_thread": False})
         self.addCleanup(engine.dispose)
@@ -33,6 +33,9 @@ class SignedInCase(unittest.TestCase):
             config.attributes["connection"] = conn
             command.upgrade(config, "head")
         self.db = Session(engine)
+
+    def setUp(self):
+        self.setup_database()
         self.addCleanup(self.db.close)
         app.dependency_overrides[get_session] = lambda: self.db
         self.addCleanup(app.dependency_overrides.clear)

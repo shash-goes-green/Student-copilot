@@ -28,6 +28,8 @@ def github(user, path, **params):
             retry = result.headers.get("retry-after", "60")
             raise HTTPException(429, "GitHub request limit reached",
                                 headers={"Retry-After": retry if retry.isdigit() else "60"})
+        if result.status_code == 409 and path.endswith("/commits"):
+            raise HTTPException(409, "Repository has no commits")
         if result.status_code in (301, 302, 403, 404):
             raise HTTPException(404, "Public repository or account unavailable")
         return result.raise_for_status().json(), "next" in result.links
@@ -47,7 +49,8 @@ def available(item, user):
 
 def summary(github_id, full_name, saved):
     return dict(id=saved.id if saved else None, github_id=github_id, full_name=full_name,
-                selected=saved is not None, head_sha=saved.head_sha if saved else None)
+                selected=saved is not None, head_sha=saved.head_sha if saved else None,
+                synced_at=saved.synced_at if saved else None)
 
 
 @router.get("")

@@ -4,11 +4,11 @@ from sqlalchemy.orm import Session
 import database
 import test_identity
 import test_repositories
+import test_sync
 
 
 class TemporaryTables:
-    def setUp(self):
-        super().setUp()
+    def setup_database(self):
         # PostgreSQL resolves temporary tables first. Never write test data into
         # a real student's profile, even if the test calls Session.commit().
         engine = database.engine()
@@ -20,7 +20,6 @@ class TemporaryTables:
                 f"CREATE TEMP TABLE {name} (LIKE public.{name} INCLUDING ALL) ON COMMIT DROP"
             )
         self.db = Session(connection, join_transaction_mode="create_savepoint")
-        self.addCleanup(self.db.close)
 
 
 class PostgreSQLIdentityTest(TemporaryTables, test_identity.IdentityTest):
@@ -28,4 +27,8 @@ class PostgreSQLIdentityTest(TemporaryTables, test_identity.IdentityTest):
 
 
 class PostgreSQLRepositoryTest(TemporaryTables, test_repositories.RepositoryTest):
+    pass
+
+
+class PostgreSQLSyncTest(TemporaryTables, test_sync.SyncTest):
     pass

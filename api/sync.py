@@ -1,0 +1,199 @@
+"""Queue student-owned requests and compare public Git trees without downloading file contents."""
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Annotated
+from uuid import UUID, uuid4
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from database import Repository, Task, User, get_session
+from identity import authenticated, limit
+from repositories import available, github
+
+router = APIRouter(prefix="/api/v1")
+
+
+class SyncBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    github_ids: list[Annotated[int, Field(gt=0, lt=2**63)]] = Field(min_length=1, max_length=5)
+
+
+@router.post("/sync", status_code=202)
+def enqueue(body: SyncBody, request: Request,
+            key: str = Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9_.:-]{1,128}$"),
+            auth=Depends(authenticated), db: Session = Depends(get_session)):
+    owner = auth[0].user_id
+    ids = sorted(set(body.github_ids))
+    if len(ids) != len(body.github_ids):
+        raise HTTPException(422, "Duplicate projects")
+    existing = sa.select(Task).where(Task.user_id == owner, Task.kind == "sync", Task.key == key)
+
+    def replay(task):
+        if sorted(map(int, task.selections)) != ids:
+            raise HTTPException(409, "Request key already used for other projects")
+        return {"task_id": task.id}
+
+    previous = db.scalar(existing)
+    if previous:
+        return replay(previous)
+    limit(("sync", owner), 10)
+    limit(("sync-ip", request.client.host), 30)
+    rows = db.scalars(sa.select(Repository).where(Repository.user_id == owner,
+                      Repository.github_id.in_(ids))).all()
+    if len(rows) != len(ids):
+        raise HTTPException(404, "Choose your projects before syncing")
+    # Capture the local selection IDs so removing and reselecting cancels old work.
+    task = Task(id=uuid4(), user_id=owner, kind="sync", key=key,
+                selections={str(r.github_id): str(r.id) for r in rows})
+    db.add(task)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        previous = db.scalar(existing)
+        if previous:
+            return replay(previous)
+        raise
+    return {"task_id": task.id}
+
+
+@router.get("/tasks/{task_id}")
+def status(task_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_session)):
+    task = db.scalar(sa.select(Task).where(Task.id == task_id, Task.user_id == auth[0].user_id))
+    if not task:
+        raise HTTPException(404, "Task unavailable")
+    return dict(state=task.state, error_code=task.error_code, result=task.result,
+                attempts=task.attempts, retry_at=task.due_at if task.state == "queued" else None)
+
+
+class SyncFailure(Exception):
+    pass
+
+
+def sha(value):
+    if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{40}", value):
+        raise SyncFailure("invalid_response")
+    return value
+
+
+SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", ".next", ".venv",
+             "__pycache__", "venv", "target", "coverage", ".aws", ".ssh"}
+SKIP_FILES = {"id_rsa", "id_ed25519", "credentials.json", ".npmrc", ".netrc", ".pypirc"}
+SKIP_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".min.js", ".min.css", ".map", ".zip",
+                 ".jar", ".exe", ".dll", ".pyc", ".png", ".jpg", ".pdf", ".mp4", ".bin")
+
+
+def file_index(tree):
+    if not isinstance(tree, dict) or tree.get("truncated") is not False:
+        raise SyncFailure("incomplete_tree")
+    entries = tree.get("tree")
+    if not isinstance(entries, list) or len(entries) > 20000:
+        raise SyncFailure("tree_limit")
+    files = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("type") not in ("tree", "blob", "commit"):
+            raise SyncFailure("invalid_response")
+        if entry["type"] != "blob" or entry.get("mode") == "120000":
+            continue
+        path = entry.get("path")
+        if not isinstance(path, str) or not path or len(path) > 1024 or "\x00" in path:
+            raise SyncFailure("invalid_response")
+        parts = path.lower().split("/")
+        if (any(p in SKIP_DIRS or p in ("", ".", "..") or p.startswith(".env") for p in parts)
+                or parts[-1] in SKIP_FILES or parts[-1].endswith(SKIP_SUFFIXES)):
+            continue
+        files[path] = sha(entry.get("sha"))
+    return files
+
+
+def inspect_repo(user, repo):
+    root = "/repos/" + repo.full_name
+    metadata, _ = github(user, root)
+    if not available(metadata, user) or metadata["id"] != repo.github_id:
+        raise SyncFailure("access_changed")
+    commits, _ = github(user, root + "/commits", per_page=1)
+    if not commits:
+        raise SyncFailure("empty_repository")
+    try:
+        head = sha(commits[0]["sha"])
+        tree_id = sha(commits[0]["commit"]["tree"]["sha"])
+    except (KeyError, TypeError, IndexError):
+        raise SyncFailure("invalid_response") from None
+    old = repo.file_index or {}
+    if head == repo.head_sha and repo.file_index is not None:
+        files = old
+    else:
+        tree, _ = github(user, root + "/git/trees/" + tree_id, recursive="1")
+        files = file_index(tree)
+        if tree.get("sha") != tree_id:
+            raise SyncFailure("invalid_response")
+    stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
+                 files=len(files), added=len(files.keys() - old.keys()),
+                 removed=len(old.keys() - files.keys()),
+                 modified=sum(files[p] != old[p] for p in files.keys() & old.keys()))
+    return files, stats
+
+
+def process_next(db):
+    """Claim one due request. A crashed worker's lease expires after five minutes."""
+    now = datetime.now(timezone.utc)
+    task = db.scalar(sa.select(Task).where(Task.kind == "sync",
+        Task.state.in_(["queued", "running"]), Task.due_at <= now
+    ).order_by(Task.due_at).limit(1).with_for_update(skip_locked=True))
+    if task is None:
+        return False
+    if task.attempts >= 4:
+        task.state, task.error_code = "failed", "worker_timeout"
+        db.commit()
+        return True
+    task.state = "running"
+    task.attempts += 1
+    task.due_at = now + timedelta(minutes=5)
+    task_id, attempt = task.id, task.attempts
+    db.commit()
+    task = db.scalar(sa.select(Task).where(Task.id == task_id, Task.attempts == attempt)
+                     .with_for_update())
+    if not task:
+        return False
+    try:
+        user = db.get(User, task.user_id)
+        updates = {}
+        for github_id, selection in task.selections.items():
+            repo = db.scalar(sa.select(Repository).where(Repository.user_id == task.user_id,
+                Repository.id == UUID(selection), Repository.github_id == int(github_id)))
+            if not repo:
+                raise SyncFailure("selection_removed")
+            updates[repo.id] = inspect_repo(user, repo)
+
+        # Lock and re-read the selections after network I/O. A failure leaves all old indexes intact.
+        rows = db.scalars(sa.select(Repository).where(Repository.user_id == task.user_id,
+            Repository.id.in_(updates)).order_by(Repository.id).with_for_update()
+            .execution_options(populate_existing=True)).all()
+        if len(rows) != len(updates):
+            raise SyncFailure("selection_removed")
+        if any(r.head_sha != updates[r.id][1]["previous_sha"] for r in rows):
+            raise SyncFailure("newer_sync")
+        checked = datetime.now(timezone.utc)
+        for row in rows:
+            row.file_index, stats = updates[row.id]
+            row.head_sha = stats["head_sha"]
+            row.synced_at = checked
+        task.result = [dict(stats, synced_at=checked.isoformat()) for _, stats in updates.values()]
+        task.state, task.error_code = "succeeded", None
+    except SyncFailure as exc:
+        task.state, task.error_code = "failed", str(exc)
+    except HTTPException as exc:
+        task.error_code = {404: "access_changed", 429: "rate_limit", 409: "empty_repository"}.get(
+            exc.status_code, "github_error")
+        if exc.status_code in (429, 502) and attempt <= 3:
+            seconds = max(2 ** attempt, int((exc.headers or {}).get("Retry-After", 0)))
+            task.state = "queued"
+            task.due_at = datetime.now(timezone.utc) + timedelta(seconds=min(seconds, 86400))
+        else:
+            task.state = "failed"
+    db.commit()
+    return True

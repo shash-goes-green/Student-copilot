@@ -50,7 +50,8 @@ def eligible(path):
 
 def read_blob(user, root, digest, size):
     """Stream only a pinned Git blob. No redirects or repository-supplied URLs."""
-    limit(("repos", user.id), 30)
+    # A batch can read six files per project in addition to its metadata.
+    limit(("blobs", user.id), 5 * SAMPLE)
     headers = {"Accept": "application/vnd.github.raw+json", "User-Agent": "Student-Workspace",
                "X-GitHub-Api-Version": "2026-03-10", "Accept-Encoding": "identity"}
     try:

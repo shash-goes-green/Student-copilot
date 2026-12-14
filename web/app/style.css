@@ -22,6 +22,10 @@ p { margin: 8px 0 0; color: #4b615a; }
 .projects ul { padding: 0; list-style: none; margin: 0; }
 .projects li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #d5ded5; }
 .projects li span { display: block; color: #206750; font-size: .85rem; }
+.repo-controls { display: flex; gap: 10px; flex: none; }
+@media (max-width: 540px) {
+  .projects li { flex-wrap: wrap; }
+}
 .pick { border-radius: 8px; background: #e3efde; padding: 10px 16px; }
 .pick:hover { background: #c8e7c0; }
 .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }

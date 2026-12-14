@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Repo = {
   id: string | null;
   github_id: number;
   full_name: string;
   selected: boolean;
+  head_sha: string | null;
+  synced_at: string | null;
 };
 type Page = { items: Repo[]; next_cursor: number | null };
 type View = "public" | "saved";
@@ -27,6 +29,63 @@ export default function Projects({ csrf }: { csrf: string }) {
   const [cursor, setCursor] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const polling = useRef<AbortController | null>(null);
+  useEffect(() => () => polling.current?.abort(), []);
+
+  async function sync(repo: Repo) {
+    const controller = new AbortController();
+    polling.current = controller;
+    const signal = controller.signal;
+    setBusy(true);
+    setMessage("Requesting sync for " + repo.full_name + "…");
+    try {
+      const start = await fetch("/api/v1/sync", {
+        method: "POST", signal,
+        headers: { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID(),
+          "Content-Type": "application/json" },
+        body: JSON.stringify({ github_ids: [repo.github_id] }),
+      });
+      if (!start.ok) return setMessage(failure(start));
+      const { task_id } = await start.json();
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if (signal.aborted) return;
+        const response = await fetch("/api/v1/tasks/" + task_id, { signal, cache: "no-store" });
+        if (!response.ok) return setMessage(failure(response));
+        const task = await response.json();
+        if (task.state === "failed") {
+          const problems: Record<string, string> = {
+            access_changed: "GitHub no longer lists this project as public and owned by you.",
+            selection_removed: "This selection was removed. Refresh your projects.",
+            empty_repository: "This project has no commits yet.",
+            incomplete_tree: "GitHub returned an incomplete file list. The previous sync is unchanged.",
+            tree_limit: "This project exceeds the current limit of 20,000 tree entries.",
+            newer_sync: "Another sync completed first. Refresh your projects.",
+            rate_limit: "GitHub’s request limit was reached. Please try later.",
+          };
+          return setMessage(problems[task.error_code] ?? "Sync failed. Try again when GitHub is available.");
+        }
+        if (task.state === "succeeded") {
+          const result = task.result[0];
+          setPage(current => current && ({ ...current, items: current.items.map(item =>
+            item.id === repo.id ? { ...item, head_sha: result.head_sha, synced_at: result.synced_at } : item) }));
+          const summary = result.head_sha === result.previous_sha ? "Already up to date." :
+            result.previous_sha ? result.added + " added, " + result.modified + " modified, " + result.removed + " removed." :
+              result.files + " files indexed.";
+          setMessage(repo.full_name + " · " + summary);
+          return;
+        }
+        setMessage(task.state === "running" ? "Checking the latest GitHub commit…" :
+          task.attempts ? "Waiting to retry at " + new Date(task.retry_at).toLocaleTimeString() :
+          "Sync queued for " + repo.full_name + "…");
+        await new Promise(resolve => setTimeout(resolve, Math.min(500 * 2 ** attempt, 4000)));
+      }
+      setMessage("Sync is still pending. Refresh your selections later to check the latest commit.");
+    } catch {
+      if (!signal.aborted) setMessage("Couldn’t confirm the sync. Refresh your selections and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function load(mode: View, number = 1) {
     setBusy(true);
@@ -79,7 +138,7 @@ export default function Projects({ csrf }: { csrf: string }) {
   return <section className="panel projects" aria-labelledby="projects-title">
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
-    <p>Choose public repositories you own. We save your selections here. No files are imported or changed on GitHub.</p>
+    <p>Select a public repository you own, then sync to check its latest commit and file changes. Your GitHub files stay untouched.</p>
     <div className="project-actions">
       <button className="primary" disabled={busy} aria-pressed={view === "public"}
         onClick={() => load("public")}>Browse public repositories</button>
@@ -95,10 +154,20 @@ export default function Projects({ csrf }: { csrf: string }) {
       </div>
       <ul>
         {page.items.map(repo => <li key={repo.github_id}>
-          <div><strong>{repo.full_name}</strong>{repo.selected && <span>Selected</span>}</div>
+          <div><strong>{repo.full_name}</strong>{repo.selected && <span>
+            {repo.head_sha && repo.synced_at ? <>
+              <a href={"https://github.com/" + repo.full_name + "/commit/" + repo.head_sha}
+                target="_blank" rel="noreferrer">{repo.head_sha.slice(0, 8)}</a>
+              {" · Last synced " + new Date(repo.synced_at).toLocaleString()}
+            </> : "Selected · Not synced yet"}
+          </span>}</div>
+          <div className="repo-controls">
+          {repo.selected && <button className="pick" disabled={busy}
+            aria-label={"Sync " + repo.full_name} onClick={() => sync(repo)}>Sync</button>}
           <button className={repo.selected ? "quiet" : "pick"} disabled={busy}
             aria-label={(repo.selected ? "Remove " : "Select ") + repo.full_name}
             onClick={() => toggle(repo)}>{repo.selected ? "Remove" : "Select"}</button>
+          </div>
         </li>)}
       </ul>
       {(cursor > 1 || page.next_cursor) && <div className="row">

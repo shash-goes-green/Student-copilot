@@ -72,4 +72,11 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   assert.equal(requests.at(-1).method, "DELETE");
   assert.equal((await call("repos/123", {method: "DELETE"})).status, 404);
   assert.equal((await call("repos/other", {method: "PUT"})).status, 404);
+  await call("sync", {method: "POST", headers: {"idempotency-key": "one"},
+    body: JSON.stringify({github_ids: [15]})});
+  assert.equal(requests.at(-1).url, "/api/v1/sync");
+  assert.equal(requests.at(-1).headers["idempotency-key"], "one");
+  await call("tasks/01234567-89ab-cdef-0123-456789abcdef");
+  assert.equal(requests.at(-1).url, "/api/v1/tasks/01234567-89ab-cdef-0123-456789abcdef");
+  assert.equal((await call("tasks/not-an-id")).status, 404);
 });

@@ -5,6 +5,7 @@ const routes: Record<string, string[]> = {
   "auth/github/callback": ["GET"],
   me: ["GET", "PATCH"],
   repos: ["GET"],
+  sync: ["POST"],
   logout: ["POST"],
 };
 
@@ -13,7 +14,8 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const repositoryWrite =
     (request.method === "PUT" && /^repos\/[1-9]\d{0,18}$/.test(path)) ||
     (request.method === "DELETE" && /^repos\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path));
-  if (!repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
+  const taskRead = request.method === "GET" && /^tasks\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
+  if (!taskRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
     return new Response(null, { status: 404 });
   }
   const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");
@@ -39,7 +41,7 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
     result = await fetch(url, {
       method: request.method, headers, redirect: "manual", cache: "no-store",
       signal: AbortSignal.timeout(20000),
-      body: ["PATCH", "PUT"].includes(request.method) ? await request.text() : undefined,
+      body: path === "sync" || ["PATCH", "PUT"].includes(request.method) ? await request.text() : undefined,
     });
   } catch {
     result = new Response(null, { status: 502 });

@@ -7,9 +7,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import database
 from identity import router
+from repositories import router as repositories
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(repositories)
 
 
 @app.middleware("http")

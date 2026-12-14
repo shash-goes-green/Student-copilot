@@ -3,9 +3,10 @@ from sqlalchemy.orm import Session
 
 import database
 import test_identity
+import test_repositories
 
 
-class PostgreSQLIdentityTest(test_identity.IdentityTest):
+class TemporaryTables:
     def setUp(self):
         super().setUp()
         # PostgreSQL resolves temporary tables first. Never write test data into
@@ -20,3 +21,11 @@ class PostgreSQLIdentityTest(test_identity.IdentityTest):
             )
         self.db = Session(connection, join_transaction_mode="create_savepoint")
         self.addCleanup(self.db.close)
+
+
+class PostgreSQLIdentityTest(TemporaryTables, test_identity.IdentityTest):
+    pass
+
+
+class PostgreSQLRepositoryTest(TemporaryTables, test_repositories.RepositoryTest):
+    pass

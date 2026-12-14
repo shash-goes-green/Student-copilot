@@ -20,7 +20,7 @@ ME = "/api/v1/me"
 LOGOUT = "/api/v1/logout"
 
 
-class IdentityTest(unittest.TestCase):
+class SignedInCase(unittest.TestCase):
     def setUp(self):
         engine = sa.create_engine("sqlite://", poolclass=StaticPool,
                                   connect_args={"check_same_thread": False})
@@ -70,6 +70,7 @@ class IdentityTest(unittest.TestCase):
                         "Idempotency-Key": "logout-1"}
         return result.json()
 
+class IdentityTest(SignedInCase):
     def test_returning_student(self):
         self.assertEqual(self.client.get(ME).status_code, 401)
         first = self.login()

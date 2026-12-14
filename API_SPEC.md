@@ -9,7 +9,8 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 |PATCH /me|any profile fields except id, login, csrf_token|200 updated profile|
 |POST /logout|none|204|
 |DELETE /me|recent sign-in|204 access revoked and deletion scheduled|
-|GET /repos|cursor?|200 list of {id?,github_id,full_name,selected,head_sha}|
+|GET /repos|cursor?,limit?,selected?|200 list of {id?,github_id,full_name,selected,head_sha}|
+|PUT /repos/{github_id}|{name} without owner prefix|200 verified selection with local id|
 |POST /sync|{github_ids}|202 {task_id}|
 |GET /tasks/{id}|none|200 {state,result_id?,error_code?}|
 |DELETE /repos/{id}|local repo UUID|204|
@@ -45,3 +46,9 @@ GET /api/v1/health is a public liveness exception. It returns HTTP 200 with {"st
 ## Day 6 identity
 
 The browser uses the web origin for all five identity routes. Public health and readiness probes are also exempt from login. GitHub sign-in uses a single-use, browser-bound state and PKCE, valid for ten minutes. The callback redirects to /dashboard. Login sessions expire after seven days. GET /me returns the CSRF token for PATCH /me and POST /logout. Include the matching Origin on both writes. Logout requires an Idempotency-Key and revokes the session, so subsequent requests with that cookie return 401. Null clears a profile field. Omitted fields stay unchanged. Only degree, grad_year, location and role are editable.
+
+## Day 8 repository selection
+
+GET /repos lists public repositories owned by the signed-in GitHub account. Pass selected=true to read saved selections from PostgreSQL even if GitHub is unavailable. Cursor is a one-based page number. Keep the same limit when following next_cursor. A null cursor ends the list.
+
+PUT uses the numeric GitHub ID and verifies the public repository name and owner with GitHub. Repeating it returns the same local UUID. DELETE uses that UUID and removes only the caller's selection. Both writes require Origin and X-CSRF-Token. A missing or inaccessible repository returns 404, rate limiting returns 429 with Retry-After and upstream failure returns 502. Selection does not trigger /sync. head_sha remains null until a successful sync.

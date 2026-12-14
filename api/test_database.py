@@ -1,0 +1,48 @@
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+from unittest.mock import patch
+
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+
+from database import User, LoginSession
+from main import app
+
+
+class StorageTest(unittest.TestCase):
+    def test_migrate_and_rollback(self):
+        config = Config(str(Path(__file__).with_name("alembic.ini")))
+        with sa.create_engine("sqlite://").begin() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            config.attributes["connection"] = conn
+            command.upgrade(config, "head")
+            uid = uuid4()
+            conn.execute(sa.insert(User).values(id=uid, github_id=5, login="demo"))
+            with self.assertRaises(sa.exc.IntegrityError):
+                conn.execute(sa.insert(User).values(id=uuid4(), github_id=5, login="duplicate"))
+            conn.execute(sa.insert(LoginSession).values(id=uuid4(), user_id=uid,
+                         token_hash="sample", expires_at=datetime.now(timezone.utc)))
+            self.assertEqual(conn.scalar(sa.select(User.login)), "demo")
+            conn.execute(sa.delete(User))
+            self.assertIsNone(conn.scalar(sa.select(LoginSession.id)))
+            command.downgrade(config, "base")
+            self.assertFalse(sa.inspect(conn).has_table("users"))
+            self.assertFalse(sa.inspect(conn).has_table("sessions"))
+            command.upgrade(config, "head")
+            self.assertTrue(sa.inspect(conn).has_table("sessions"))
+
+    def test_readiness(self):
+        with TestClient(app) as client, patch("database.ready") as check:
+            check.return_value = True
+            self.assertEqual(client.get("/api/v1/ready").status_code, 200)
+            check.return_value = False
+            self.assertEqual(client.get("/api/v1/ready").status_code, 503)
+            check.side_effect = sa.exc.SQLAlchemyError("private error")
+            response = client.get("/api/v1/ready")
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn("private", response.text)
+            self.assertEqual(client.get("/api/v1/health").status_code, 200)

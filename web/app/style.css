@@ -1,13 +1,53 @@
-body { margin: 0; background: #f3f5ef; color: #132e2a; font: 18px/1.6 system-ui, sans-serif; }
-main { max-width: 34rem; margin: 8vh auto; padding: 1.5rem; }
-small { font: bold .8rem monospace; letter-spacing: .12em; color: #286759; }
-h1 { font-size: clamp(2rem, 7vw, 3.8rem); letter-spacing: -.05em; margin: 1rem 0; line-height: 1.1; }
-a { display: inline-block; background: #134e42; color: white; padding: .7rem 1.3rem; border-radius: .5rem; margin-top: 1rem; }
-:focus-visible { outline: 3px solid #a44100; outline-offset: 4px; }
-fieldset { border: 0; margin: 0; padding: 0; }
-label { display: block; font-weight: 600; font-size: 1rem; margin-bottom: .9rem; }
-input { box-sizing: border-box; width: 100%; border: 1px solid #859891; border-radius: .45rem; padding: .55rem; font: inherit; font-weight: 400; }
-button { background: #134e42; color: white; padding: .65rem 1rem; font: inherit; border: none; border-radius: .5rem; cursor: pointer; }
-.secondary, footer a { background: none; color: #134e42; text-decoration: underline; }
-footer { border-top: 1px solid #ccd5cc; font-size: .9rem; margin-top: 2rem; }
-footer a { margin: 0; padding: .8rem 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f6f0; color: #143c33; font: 16px/1.55 system-ui, sans-serif; }
+main { max-width: 1050px; margin: auto; padding: 0 32px 32px; overflow-wrap: anywhere; }
+header, .brand, .account, .hero, .row { display: flex; align-items: center; gap: 12px; }
+header, .hero, .row { justify-content: space-between; }
+header { flex-wrap: wrap; padding: 22px 0; border-bottom: 1px solid #d7dfd5; }
+.brand { letter-spacing: -.03em; font-size: 1.16rem; }
+.brand span { color: #26745e; font-size: 2rem; line-height: 1; }
+.account { color: #50655d; font-size: .9rem; }
+.hero { margin: 38px 0 26px; }
+.art { width: 25%; flex: none; }
+small { font: 700 .78rem monospace; text-transform: uppercase; letter-spacing: .11em; color: #206750; }
+h1, h2, legend { margin: 0; line-height: 1.15; letter-spacing: -.045em; font-weight: 700; }
+h1 { font-size: clamp(2.15rem, 5vw, 3.7rem); margin: 9px 0 14px; outline: none; }
+h2, legend { font-size: 1.4rem; padding: 0; }
+p { margin: 8px 0 0; color: #4b615a; }
+.hero p { font-size: 1.1rem; max-width: 54ch; }
+.panel { padding: clamp(20px, 3vw, 34px); border-radius: 20px; background: white; border: 1px solid #d5ded5; }
+.next { background: #e3efde; }
+.next h2 { margin: 18px 0 12px; }
+.next p + p { margin-top: 22px; font-size: .9rem; }
+.columns, .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.columns { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.fields, dl { margin: 24px 0; }
+dt { font-size: .9rem; color: #536960; }
+dd { margin: 3px 0 0; font-size: 1.1rem; font-weight: 650; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+label { font-weight: 600; }
+input { display: block; width: 100%; margin-top: 6px; color: inherit; border: 1px solid #99ada3; border-radius: 8px; padding: 11px; font: inherit; font-weight: 400; }
+button, a { display: inline-block; font: inherit; font-weight: 600; cursor: pointer; color: #155844; border: none; }
+.primary { padding: 13px 20px; color: white; background: #155844; border-radius: 10px; text-decoration: none; }
+.hero a { margin-top: 24px; }
+.primary:hover { background: #0c4032; }
+.quiet { background: transparent; text-decoration: underline; text-underline-offset: 4px; padding: 10px 4px; white-space: nowrap; }
+fieldset .quiet { margin-left: 14px; }
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible:not(h1) { outline: 3px solid #a44100; outline-offset: 3px; }
+[role=status]:not(:empty) { margin: 18px 0; color: #17483e; font-weight: 600; }
+footer { font-size: .86rem; margin-top: 24px; color: #50655d; }
+footer a { padding: 10px 0; }
+@media (max-width: 740px) {
+  main { padding: 0 18px 24px; }
+  header { padding: 16px 0; gap: 6px; }
+  .art { display: none; }
+  .hero { margin: 26px 0 22px; }
+  .columns, .fields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .account { justify-content: space-between; width: 100%; }
+  .primary { width: 100%; text-align: center; }
+  fieldset .quiet { margin: 6px 0 0; }
+}
+@media (max-width: 480px) {
+  dl { grid-template-columns: 1fr; gap: 14px; margin-bottom: 0; }
+}

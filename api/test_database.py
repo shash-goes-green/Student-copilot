@@ -9,11 +9,31 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
-from database import User, LoginSession, Repository
+from database import User, LoginSession, Repository, TargetRole, Role
 from main import app
 
 
 class StorageTest(unittest.TestCase):
+    def test_existing_profiles_survive_role_upgrade(self):
+        config = Config(str(Path(__file__).with_name("alembic.ini")))
+        with sa.create_engine("sqlite://").begin() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0002_repos")
+            labels = ["Backend Dev", "Robotics Intern", None]
+            ids = [uuid4() for _ in labels]
+            for i, label in enumerate(labels):
+                conn.execute(sa.insert(User).values(id=ids[i], login=str(i), github_id=i+1, role=label))
+            command.upgrade(config, "head")
+            self.assertEqual(conn.scalar(sa.select(sa.func.count()).select_from(TargetRole)), 2)
+            primary = conn.execute(sa.select(TargetRole.name, TargetRole.priority, Role.name)
+                .join(Role).where(TargetRole.user_id == ids[0])).one()
+            self.assertEqual(tuple(primary), ("Backend Dev", 1, "Backend Developer"))
+            self.assertEqual(conn.scalar(sa.select(TargetRole.name).where(
+                TargetRole.role_id.is_(None))), "Robotics Intern")
+            command.downgrade(config, "0002_repos")
+            self.assertEqual(conn.scalars(sa.select(User.role).order_by(User.github_id)).all(), labels)
+
     def test_migrate_and_rollback(self):
         config = Config(str(Path(__file__).with_name("alembic.ini")))
         with sa.create_engine("sqlite://").begin() as conn:

@@ -23,6 +23,30 @@ class User(Base):
     evidence_version = sa.Column(sa.Integer, nullable=False, server_default="0")
 
 
+class Role(Base):
+    __tablename__ = "roles"
+    id = sa.Column(sa.Uuid, primary_key=True, server_default=sa.text("gen_random_uuid()"))
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    name = sa.Column(sa.Text, unique=True, nullable=False)
+    aliases = sa.Column(sa.JSON, nullable=False)
+
+
+class TargetRole(Base):
+    __tablename__ = "user_target_roles"
+    __table_args__ = (
+        sa.UniqueConstraint("user_id", "priority", name="uq_target_priority"),
+        sa.UniqueConstraint("user_id", "name_key", name="uq_target_name"),
+        sa.CheckConstraint("priority BETWEEN 1 AND 5", name="ck_target_priority"),
+    )
+    id = sa.Column(sa.Uuid, primary_key=True, server_default=sa.text("gen_random_uuid()"))
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    user_id = sa.Column(sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role_id = sa.Column(sa.Uuid, sa.ForeignKey("roles.id"))
+    name = sa.Column(sa.Text, nullable=False)
+    name_key = sa.Column(sa.Text, nullable=False)
+    priority = sa.Column(sa.SmallInteger, nullable=False)
+
+
 class Repository(Base):
     __tablename__ = "repos"
     __table_args__ = (sa.UniqueConstraint("user_id", "github_id", name="uq_repo_owner_github"),)
@@ -64,5 +88,7 @@ def ready():
             SELECT to_regclass('public.users') IS NOT NULL
                AND to_regclass('public.sessions') IS NOT NULL
                AND to_regclass('public.repos') IS NOT NULL
+               AND to_regclass('public.roles') IS NOT NULL
+               AND to_regclass('public.user_target_roles') IS NOT NULL
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')
         """))

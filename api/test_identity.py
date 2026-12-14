@@ -1,4 +1,7 @@
 import os
+from pathlib import Path
+from alembic import command
+from alembic.config import Config
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -11,7 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 import identity
-from database import Base, LoginSession, User, get_session
+from database import LoginSession, User, get_session
 from main import app
 
 START = "/api/v1/auth/github"
@@ -25,7 +28,10 @@ class SignedInCase(unittest.TestCase):
         engine = sa.create_engine("sqlite://", poolclass=StaticPool,
                                   connect_args={"check_same_thread": False})
         self.addCleanup(engine.dispose)
-        Base.metadata.create_all(engine)
+        config = Config(str(Path(__file__).with_name("alembic.ini")))
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            command.upgrade(config, "head")
         self.db = Session(engine)
         self.addCleanup(self.db.close)
         app.dependency_overrides[get_session] = lambda: self.db

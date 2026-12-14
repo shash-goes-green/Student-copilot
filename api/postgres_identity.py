@@ -15,7 +15,7 @@ class TemporaryTables:
         self.addCleanup(engine.dispose)
         connection = self.enterContext(engine.connect())
         connection.begin()
-        for name in ("users", "sessions", "repos"):
+        for name in ("users", "sessions", "repos", "user_target_roles"):
             connection.exec_driver_sql(
                 f"CREATE TEMP TABLE {name} (LIKE public.{name} INCLUDING ALL) ON COMMIT DROP"
             )

@@ -63,4 +63,13 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   assert.equal(requests.at(-1).headers.origin, "http://localhost:3000");
   assert.equal(requests.at(-1).headers["idempotency-key"], "unique");
   assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");
+  await call("repos?cursor=2&limit=10&selected=true&user_id=other");
+  assert.equal(requests.at(-1).url, "/api/v1/repos?cursor=2&limit=10&selected=true");
+  await call("repos/123", {method: "PUT", body: JSON.stringify({name: "demo"})});
+  assert.equal(requests.at(-1).method, "PUT");
+  assert.equal(requests.at(-1).url, "/api/v1/repos/123");
+  await call("repos/01234567-89ab-cdef-0123-456789abcdef", {method: "DELETE"});
+  assert.equal(requests.at(-1).method, "DELETE");
+  assert.equal((await call("repos/123", {method: "DELETE"})).status, 404);
+  assert.equal((await call("repos/other", {method: "PUT"})).status, 404);
 });

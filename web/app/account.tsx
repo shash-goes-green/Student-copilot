@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { profileComplete, profileFields } from "./profile.mjs";
+import Projects from "./projects";
 
 type Profile = {
   login: string;
@@ -118,7 +119,7 @@ export default function Account() {
     </section>
     <p role="status">{message}</p>
 
-    {student && (dashboard ? <div className="columns">
+    {student && (dashboard ?
       <section className="panel">
         <div className="row"><h2>Your profile</h2>
           <button className="quiet" disabled={busy} onClick={() => { setMessage(""); setEditing(true); }}>Edit profile</button>
@@ -130,12 +131,7 @@ export default function Account() {
           <div><dt>Target role</dt><dd>{student.role}</dd></div>
         </dl>
       </section>
-      <section className="panel next">
-        <small>Coming next</small><h2>GitHub projects</h2>
-        <p>You’ll be able to choose public repositories and review the work behind your skills.</p>
-        <p>No repositories have been imported.</p>
-      </section>
-    </div> : <form className="panel" onSubmit={event => {
+    : <form className="panel" onSubmit={event => {
       event.preventDefault();
       submit(new FormData(event.currentTarget));
     }}>
@@ -152,5 +148,6 @@ export default function Account() {
         {editing && <button className="quiet" type="button" onClick={() => { setMessage(""); setEditing(false); }}>Cancel</button>}
       </fieldset>
     </form>)}
+    {student && !editing && <Projects csrf={student.csrf_token} />}
   </>;
 }

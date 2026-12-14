@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0001_identity and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0002_repos and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -97,7 +97,7 @@ Get-Content -Raw web/identity.test.mjs | docker compose exec -T web node --input
 
 Open [the student workspace](http://localhost:3000). After GitHub login, the web app checks the signed-in profile using GET /api/v1/me. Students with a missing degree, graduation year, location or target role see /onboarding. Saving all four fields opens /dashboard. The saved values determine which screen to show on the next visit. No extra onboarding flag is needed. FastAPI checks the session on every profile request.
 
-Use **Edit profile** to update your details. **Cancel** discards the unsaved changes. Repository selection is planned for Phase 2.
+Use **Edit profile** to update your details. **Cancel** discards the unsaved changes.
 
 ### Continuous integration
 
@@ -112,6 +112,14 @@ docker compose exec -T -e LIVE_API=1 web npm test
 ```
 
 For the manual browser check, try an empty submission, finish onboarding, edit a field and cancel, then save an edit. Sign out and open /dashboard to verify the sign-in screen. Sign in again and check that the updated profile appears without another setup step.
+
+## Phase 2 · Day 8 · Choose GitHub projects
+
+After signing in, find **GitHub projects** below the setup form or dashboard. Choose **Browse public repositories** to fetch ten names at a time. Use **Select** to save a project, reload and open **My selections** to check it was saved. **Remove** clears the local selection and leaves GitHub untouched.
+
+The browser talks to FastAPI through Next.js. FastAPI uses the signed-in student's GitHub username and checks the numeric owner ID. The [public repository endpoint](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user) lists repositories owned by this account. Organization projects and projects owned by teammates are outside this first version. The app requests public metadata only when browsing or selecting. GitHub's [unauthenticated request limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is shared by clients on the same public IP. Saved selections can still be viewed and removed locally.
+
+The repos table stores one row per student and selected GitHub repository. Repeated selections reuse the same row. A saved name reflects the last selection and may become stale if ownership or visibility changes. Recheck access before any future sync. File imports, commit analysis and skill scoring are separate later steps.
 
 ## Git in this workspace
 

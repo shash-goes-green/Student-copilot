@@ -16,11 +16,15 @@ h2, legend { font-size: 1.4rem; padding: 0; }
 p { margin: 8px 0 0; color: #4b615a; }
 .hero p { font-size: 1.1rem; max-width: 54ch; }
 .panel { padding: clamp(20px, 3vw, 34px); border-radius: 20px; background: white; border: 1px solid #d5ded5; }
-.next { background: #e3efde; }
-.next h2 { margin: 18px 0 12px; }
-.next p + p { margin-top: 22px; font-size: .9rem; }
-.columns, .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-.columns { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.projects { margin-top: 22px; }
+.projects h2 { margin-top: 8px; }
+.project-actions { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 18px; }
+.projects ul { padding: 0; list-style: none; margin: 0; }
+.projects li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #d5ded5; }
+.projects li span { display: block; color: #206750; font-size: .85rem; }
+.pick { border-radius: 8px; background: #e3efde; padding: 10px 16px; }
+.pick:hover { background: #c8e7c0; }
+.fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .fields, dl { margin: 24px 0; }
 dt { font-size: .9rem; color: #536960; }
 dd { margin: 3px 0 0; font-size: 1.1rem; font-weight: 650; }
@@ -43,7 +47,7 @@ footer a { padding: 10px 0; }
   header { padding: 16px 0; gap: 6px; }
   .art { display: none; }
   .hero { margin: 26px 0 22px; }
-  .columns, .fields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .fields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .account { justify-content: space-between; width: 100%; }
   .primary { width: 100%; text-align: center; }
   fieldset .quiet { margin: 6px 0 0; }

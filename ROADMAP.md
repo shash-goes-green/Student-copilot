@@ -51,6 +51,12 @@ GitHub Actions [run 49358869275](https://github.com/shash-goes-green/Student-cop
 
 Implemented public repository discovery, pagination and per-student selection. Verified live browsing on two pages, persistence after reload and removal. The repository list fit 360, 768 and 1440 px widths. The local API and PostgreSQL tests cover privacy, ownership, duplicate selection and GitHub failures. Next, recheck selected repositories before sync and track the last successfully processed revision.
 
+GitHub Actions [run 49360560321](https://github.com/shash-goes-green/Student-copilot/actions/runs/49360560321) passed for Day 8 commit cf9ee25 on main.
+
+## Day 8.5 · Multi-role career preferences
+
+Added one to five ranked preferences, searchable suggestions, aliases and private custom titles. Verified migration, duplicate checks, profile isolation, reordering, cancellation and persistence. Tested the form at 360, 768 and 1440 px. Role-specific scoring and recommendations remain later milestones.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

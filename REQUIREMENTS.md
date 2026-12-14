@@ -4,7 +4,8 @@ Primary user — a student applying for Indian internships or entry-level softwa
 ## MVP acceptance tests
 |ID|Student action|Observable result|
 |---|---|---|
-|F1|Sign in with GitHub, enter degree, graduation year, location and target role, then sign in again|Profile persists and logout invalidates the old session|
+|F1|Sign in with GitHub, enter degree, graduation year, location and one to five ranked target roles, then sign in again|Profile and order persist and logout invalidates the old session|
+|F1a|Search suggestions, add a custom role, promote, reorder and remove roles|The first choice is primary. Duplicate choices and a sixth role are rejected. Custom entries stay private.|
 |F2|Select public repositories and resync|Only selected repositories are processed. Unchanged revisions create no duplicates|
 |F3|Inspect a skill and dispute an attribution|Show contribution links, rating, confidence and rationale. Excluded evidence stops affecting downstream results|
 |F4|Browse permitted Greenhouse and Lever listings or paste a description|Show source, role, location, eligibility and deadline. Merge duplicates and hide closed jobs|

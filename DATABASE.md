@@ -4,6 +4,8 @@ Use UUID primary keys, UTC timestamps and text enums with check constraints. Eac
 ```mermaid
 erDiagram
   users ||--o{ sessions : owns
+  users ||--o{ user_target_roles : prioritizes
+  roles |o--o{ user_target_roles : identifies
   users ||--o{ tasks : starts
   users ||--o{ repos : selects
   repos ||--o{ evidence : yields
@@ -29,6 +31,8 @@ erDiagram
 |Table|Main fields and constraints|
 |---|---|
 |users|github_id bigint unique, login, degree, grad_year smallint, location, role, encrypted_token, evidence_version int|
+|roles|name unique, aliases JSON. Shared suggestions only|
+|user_target_roles|user_id, role_id nullable, name, name_key, priority 1–5, unique(user_id,priority), unique(user_id,name_key)|
 |sessions|token_hash unique, expires_at, revoked_at|
 |tasks|kind, key, state, attempts, error_code, result_id, unique(user_id,kind,key)|
 |repos|github_id, full_name, head_sha, synced_at, unique(user_id,github_id)|

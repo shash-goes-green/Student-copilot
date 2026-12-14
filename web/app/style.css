@@ -26,6 +26,22 @@ p { margin: 8px 0 0; color: #4b615a; }
 .pick:hover { background: #c8e7c0; }
 .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .fields, dl { margin: 24px 0; }
+.fields label:last-child { grid-column: 1 / -1; }
+.roles { margin: 30px 0 26px; }
+.roles legend { font-size: 1.2rem; }
+.roles legend span { margin-left: 8px; font-size: .9rem; letter-spacing: 0; color: #536960; }
+.roles ol { padding: 0; list-style: none; margin: 16px 0; }
+.roles li, .suggestions, .role-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.roles li { justify-content: space-between; padding: 10px 14px; background: #f5f6f0; border-radius: 10px; margin-bottom: 6px; }
+.roles li:first-child { background: #e3efde; }
+.badge { display: inline-block; background: #155844; color: white; border-radius: 14px; padding: 2px 10px; font-size: .78rem; margin-left: 8px; vertical-align: middle; }
+.role-tools button { padding: 8px 5px; background: transparent; text-decoration: underline; text-underline-offset: 3px; font-size: .9rem; }
+.suggestions { margin-top: 12px; }
+.suggestions button { border: 1px solid #aec5b6; border-radius: 18px; padding: 8px 13px; font-size: .9rem; background: white; overflow-wrap: anywhere; max-width: 100%; }
+.suggestions button:hover, .suggestions .custom { background: #e3efde; }
+.roles [role=status]:not(:empty) { font-size: .9rem; margin: 10px 0; }
+.roles input:not([type=hidden]) { margin-top: 6px; }
+input[type=hidden] { display: none; }
 dt { font-size: .9rem; color: #536960; }
 dd { margin: 3px 0 0; font-size: 1.1rem; font-weight: 650; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

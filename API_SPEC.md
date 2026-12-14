@@ -5,8 +5,8 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 |---|---|---|
 |GET /auth/github|none|302 to consent|
 |GET /auth/github/callback|code,state|302 to dashboard with session|
-|GET /me|none|200 {id,login,degree,grad_year,location,role,csrf_token}|
-|PATCH /me|any profile fields except id, login, csrf_token|200 updated profile|
+|GET /me|none|200 {id,login,degree,grad_year,location,role,target_roles,role_options,csrf_token}|
+|PATCH /me|degree?, grad_year?, location?, target_roles? or legacy role?|200 updated profile|
 |POST /logout|none|204|
 |DELETE /me|recent sign-in|204 access revoked and deletion scheduled|
 |GET /repos|cursor?,limit?,selected?|200 list of {id?,github_id,full_name,selected,head_sha}|
@@ -45,7 +45,13 @@ GET /api/v1/health is a public liveness exception. It returns HTTP 200 with {"st
 
 ## Day 6 identity
 
-The browser uses the web origin for all five identity routes. Public health and readiness probes are also exempt from login. GitHub sign-in uses a single-use, browser-bound state and PKCE, valid for ten minutes. The callback redirects to /dashboard. Login sessions expire after seven days. GET /me returns the CSRF token for PATCH /me and POST /logout. Include the matching Origin on both writes. Logout requires an Idempotency-Key and revokes the session, so subsequent requests with that cookie return 401. Null clears a profile field. Omitted fields stay unchanged. Only degree, grad_year, location and role are editable.
+The browser uses the web origin for all five identity routes. Public health and readiness probes are also exempt from login. GitHub sign-in uses a single-use, browser-bound state and PKCE, valid for ten minutes. The callback redirects to /dashboard. Login sessions expire after seven days. GET /me returns the CSRF token for PATCH /me and POST /logout. Include the matching Origin on both writes. Logout requires an Idempotency-Key and revokes the session, so subsequent requests with that cookie return 401. Null clears a scalar field. Omitted fields stay unchanged.
+
+### Day 8.5 preferences
+
+Send the complete ordered list when changing preferences, for example `{"target_roles":["Backend Developer","Data Engineer","Robotics Intern"]}`. The first entry is primary. New profiles start with an empty list. A submitted list must contain one to five distinct titles of 1–120 characters each. Case, repeated whitespace and catalog aliases are normalized for duplicate detection. Invalid sets return 422 without changing the profile. Read-only role_options contains public suggestions with name and aliases.
+
+The legacy role field reflects the primary title. Sending both formats returns 422. An older client attempting to replace multiple preferences with one role receives 409 to prevent losing choices.
 
 ## Day 8 repository selection
 

@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0002_repos and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0003_target_roles and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -120,6 +120,14 @@ After signing in, find **GitHub projects** below the setup form or dashboard. Ch
 The browser talks to FastAPI through Next.js. FastAPI uses the signed-in student's GitHub username and checks the numeric owner ID. The [public repository endpoint](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user) lists repositories owned by this account. Organization projects and projects owned by teammates are outside this first version. The app requests public metadata only when browsing or selecting. GitHub's [unauthenticated request limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is shared by clients on the same public IP. Saved selections can still be viewed and removed locally.
 
 The repos table stores one row per student and selected GitHub repository. Repeated selections reuse the same row. A saved name reflects the last selection and may become stale if ownership or visibility changes. Recheck access before any future sync. File imports, commit analysis and skill scoring are separate later steps.
+
+## Day 8.5 · Career preferences
+
+On [the setup form](http://localhost:3000/onboarding) or through **Edit profile**, choose one to five target roles. Search by title or alias. Select a suggestion or use **Add** to enter a custom title. Use **Make primary**, **Up**, **Down** and **Remove** to arrange your choices. Removing the primary promotes the next role. Save the profile to apply changes. The dashboard lists your roles in priority order.
+
+The roles table holds shared suggestions. Each student has an ordered list in user_target_roles. A standard choice links to the shared catalog, so two students can choose the same role independently. A custom title stays on that student's row. Priority 1 is primary. The API replaces the list in one database transaction so invalid changes leave the original order intact.
+
+Migration 0003_target_roles copies a previous role to first place and leaves an empty profile empty. The original users.role column mirrors the primary for older clients. Downgrading to 0002_repos retains only the primary role. Back up preferences before any downgrade.
 
 ## Git in this workspace
 

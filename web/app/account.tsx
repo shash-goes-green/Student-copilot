@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { profileComplete, profileFields } from "./profile.mjs";
 import Projects from "./projects";
+import RolePicker, { type RoleOption } from "./role-picker";
 
 type Profile = {
   login: string;
   degree: string | null;
   grad_year: number | null;
   location: string | null;
-  role: string | null;
+  target_roles: string[];
+  role_options: RoleOption[];
   csrf_token: string;
 };
 
@@ -59,7 +61,8 @@ export default function Account() {
     try {
       const fields = profile && profileFields(profile);
       if (fields && !profileComplete(fields)) {
-        setMessage("Complete all four fields. Spaces alone won’t work.");
+        setMessage("Complete your details and add at least one target role.");
+        document.getElementById("role-search")?.focus();
         return;
       }
       const result = await fetch(profile ? "/api/v1/me" : "/api/v1/logout", {
@@ -100,7 +103,7 @@ export default function Account() {
         <h1 ref={heading} tabIndex={-1}>{dashboard ? "Your dashboard" : student ?
           editing ? "Edit your profile" : "Set up your profile" : "Student sign-in"}</h1>
         <p>{dashboard ? "Your profile is saved. You can update your career goals here anytime." :
-          student ? "Tell us what you’re studying and which role you’d like to pursue." :
+          student ? "Tell us what you’re studying and which roles you’d like to pursue." :
           "Sign in to save your education details and career goals."}</p>
         {!student && <a className="primary" href="/api/v1/auth/github">Continue with GitHub →</a>}
       </div>
@@ -128,11 +131,21 @@ export default function Account() {
           <div><dt>Degree</dt><dd>{student.degree}</dd></div>
           <div><dt>Graduation year</dt><dd>{student.grad_year}</dd></div>
           <div><dt>Location</dt><dd>{student.location}</dd></div>
-          <div><dt>Target role</dt><dd>{student.role}</dd></div>
+          <div><dt>Target roles in priority order</dt><dd>
+            {student.target_roles.map((name, i) => <div key={name}>{i + 1}. {name}
+              {i === 0 && <span className="badge">Primary</span>}</div>)}
+          </dd></div>
         </dl>
       </section>
     : <form className="panel" onSubmit={event => {
       event.preventDefault();
+      const search = event.currentTarget.querySelector<HTMLInputElement>("#role-search");
+      if (search?.value.trim()) {
+        search.setCustomValidity("Add the role or clear the search before saving.");
+        search.reportValidity();
+        search.setCustomValidity("");
+        return;
+      }
       submit(new FormData(event.currentTarget));
     }}>
       <fieldset disabled={busy}>
@@ -142,8 +155,8 @@ export default function Account() {
           <label>Degree<input required name="degree" maxLength={100} placeholder="e.g. B.Tech in Computer Science" defaultValue={student.degree ?? ""} /></label>
           <label>Graduation year<input required name="grad_year" type="number" min="1900" max="2100" placeholder="e.g. 2028" defaultValue={student.grad_year ?? ""} /></label>
           <label>Location<input required name="location" maxLength={120} placeholder="e.g. Pune" defaultValue={student.location ?? ""} /></label>
-          <label>Target role<input required name="role" maxLength={120} placeholder="e.g. Backend developer" defaultValue={student.role ?? ""} /></label>
         </div>
+        <RolePicker initial={student.target_roles} options={student.role_options} />
         <button className="primary">{busy ? "Saving…" : editing ? "Save changes" : "Save profile and continue →"}</button>
         {editing && <button className="quiet" type="button" onClick={() => { setMessage(""); setEditing(false); }}>Cancel</button>}
       </fieldset>

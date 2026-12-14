@@ -1,0 +1,38 @@
+name: Student workspace checks
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Create a temporary database password
+        run: |
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Build production images and apply migrations
+        run: docker compose up --build -d --wait --wait-timeout 120
+      - name: Check API, database migrations and returning students
+        run: |
+          docker compose exec -T api python -m unittest
+          docker compose exec -T api python -m unittest postgres_identity
+          docker compose exec -T api alembic current --check-heads
+          curl --fail --retry 5 --retry-connrefused http://localhost:8000/api/v1/ready
+      - name: Check onboarding, live connectivity and session forwarding
+        run: |
+          docker compose exec -T -e LIVE_API=1 web npm test
+          docker compose exec -T web node --input-type=module - < web/identity.test.mjs
+          curl --fail --retry 5 --retry-connrefused http://localhost:3000/onboarding
+          curl --fail http://localhost:3000/dashboard
+      - name: Stop the temporary stack
+        if: always()
+        run: docker compose down

@@ -39,6 +39,10 @@ Each row is a proposed issue. Include tests and update documentation in every ch
 
 Passed the live GitHub sign-in test on local Docker Compose. A temporary target role survived logout and a second GitHub login. Reloading after logout kept the browser signed out. PostgreSQL showed one profile, one revoked session and one new active session. The temporary field was cleared and verified after reload. The Day 7 scenario will also cover onboarding and the dashboard.
 
+### Day 7 verification · 14 December 2026
+
+The live returning-student scenario passed with GitHub and PostgreSQL. Verified required fields, keyboard navigation, saving, cancelling an edit, signing out, protected dashboard access and profile persistence after signing in again. Checked onboarding and dashboard widths at 360, 768 and 1440 px. Restored the original blank fields. The production build and local workflow checks passed. The first hosted CI run requires publishing the workflow.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

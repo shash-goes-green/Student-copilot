@@ -72,7 +72,7 @@ Use [localhost](http://localhost:3000) consistently in a browser that supports S
 2. Set the homepage to `http://localhost:3000` and the authorization callback to `http://localhost:3000/api/v1/auth/github/callback`. For a custom WEB_PORT, change both URLs to match.
 3. Generate a client secret. Add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as separate key=value lines in the existing root .env. Preserve POSTGRES_PASSWORD. Keep values out of chat, Git, terminal history and screenshots. Only the API container receives the GitHub settings.
 4. Run `docker compose up -d --build --wait` from the project root. After credential-only changes, `docker compose up -d --wait api` suffices. Avoid printing the resolved Compose configuration or callback URLs with query strings.
-5. Choose **Continue with GitHub**, approve access, save a degree and target role, then sign out. Open /api/v1/me on the web origin and expect 401. Sign in again and confirm the profile is still there.
+5. Choose **Continue with GitHub**, approve access, complete the four profile fields, then sign out. Open /api/v1/me on the web origin and expect 401. Sign in again and confirm the profile is still there.
 
 ### How sign-in works
 
@@ -92,6 +92,26 @@ $env:LIVE_API = "1"
 npm.cmd --prefix web test
 Get-Content -Raw web/identity.test.mjs | docker compose exec -T web node --input-type=module -
 ```
+
+## Day 7 · Onboarding and dashboard
+
+Open [the student workspace](http://localhost:3000). After GitHub login, the web app checks the signed-in profile using GET /api/v1/me. Students with a missing degree, graduation year, location or target role see /onboarding. Saving all four fields opens /dashboard. The saved values determine which screen to show on the next visit. No extra onboarding flag is needed. FastAPI checks the session on every profile request.
+
+Use **Edit profile** to update your details. **Cancel** discards the unsaved changes. Repository selection is planned for Phase 2.
+
+### Continuous integration
+
+[GitHub Actions](.github/workflows/ci.yml) runs automated checks when this workflow is present on a push or pull request. A fresh runner builds the Compose stack with a temporary database password. The web build uses npm ci to install the exact versions in package-lock.json. GitHub login is simulated so the runner needs no OAuth credentials.
+
+To reproduce the checks locally, build the stack as above and run the Day 6 automated checks plus the commands below. The PostgreSQL suite repeats the identity tests with temporary tables copied from the migrated schema. The connection closes after each test and discards its data.
+
+```powershell
+docker compose exec -T api python -m unittest postgres_identity
+docker compose exec -T api alembic current --check-heads
+docker compose exec -T -e LIVE_API=1 web npm test
+```
+
+For the manual browser check, try an empty submission, finish onboarding, edit a field and cancel, then save an edit. Sign out and open /dashboard to verify the sign-in screen. Sign in again and check that the updated profile appears without another setup step.
 
 ## Git in this workspace
 

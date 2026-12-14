@@ -1,9 +1,35 @@
-from fastapi import FastAPI, HTTPException
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 import database
+from identity import router
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(router)
+
+
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.exception_handler(HTTPException)
+@app.exception_handler(RequestValidationError)
+@app.exception_handler(SQLAlchemyError)
+async def safe_error(request, exc):
+    if isinstance(exc, RequestValidationError):
+        exc = HTTPException(422, "Invalid input")
+    elif isinstance(exc, SQLAlchemyError):
+        exc = HTTPException(503, "Database unavailable")
+    return JSONResponse({"error": {"code": str(exc.status_code), "message": exc.detail,
+                                  "request_id": str(uuid4())}}, exc.status_code, headers=exc.headers)
 
 
 @app.get("/api/v1/health")

@@ -41,3 +41,7 @@ Example for GET /jobs/{id} with all required skills and no preferred skills list
 Errors return {error:{code,message,request_id,fields?}}. Use 401 for expired login, 403 for CSRF failure, 404 for absent or inaccessible records, 409 for stale versions, 422 for invalid fields and 429 with Retry-After for throttling.
 
 GET /api/v1/health is a public liveness exception. It returns HTTP 200 with {"status":"ok"} without checking external services.
+
+## Day 6 identity
+
+The browser uses the web origin for all five identity routes. Public health and readiness probes are also exempt from login. GitHub sign-in uses a single-use, browser-bound state and PKCE, valid for ten minutes. The callback redirects to /dashboard. Login sessions expire after seven days. GET /me returns the CSRF token for PATCH /me and POST /logout. Include the matching Origin on both writes. Logout requires an Idempotency-Key and revokes the session, so subsequent requests with that cookie return 401. Null clears a profile field. Omitted fields stay unchanged. Only degree, grad_year, location and role are editable.

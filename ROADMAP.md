@@ -35,6 +35,10 @@ Each row is a proposed issue. Include tests and update documentation in every ch
 - Day 6 — Implement OAuth, logout and protected profile endpoints. Test session invalidation.
 - Day 7 — Add onboarding, dashboard shell and CI. Run the returning-student scenario.
 
+### Day 6 verification · 14 December 2026
+
+Passed the live GitHub sign-in test on local Docker Compose. A temporary target role survived logout and a second GitHub login. Reloading after logout kept the browser signed out. PostgreSQL showed one profile, one revoked session and one new active session. The temporary field was cleared and verified after reload. The Day 7 scenario will also cover onboarding and the dashboard.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

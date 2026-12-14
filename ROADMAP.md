@@ -59,9 +59,15 @@ Added one to five ranked preferences, searchable suggestions, aliases and privat
 
 GitHub Actions [run 49362457380](https://github.com/shash-goes-green/Student-copilot/actions/runs/49362457380) passed for Day 8.5 commit 49ef947 on main.
 
-## Day 9 · Repository revision checks
+## Phase 2 · Day 9 · Repository revision checks
 
 Verified the first and repeated sync through the live browser, Celery, Redis, GitHub and PostgreSQL. Automated fixtures cover additions, edits, deletions, incomplete results, retries, request replay, cross-account isolation and removal before processing. Source parsing and evidence retirement are later Phase 2 work.
+
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49369767213) passed for Day 9 commit a4130e0 on main.
+
+## Phase 2 · Day 10 · Project technology reports
+
+Added language counts, sampled dependency declarations and Python imports, with links to the analyzed revision. Sync reuses unchanged findings and removes deleted paths. Local tests used synthetic repositories for content analysis and the dashboard. A live GitHub file download remains unverified. Personal contribution assessment belongs to Phase 3.
 
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++

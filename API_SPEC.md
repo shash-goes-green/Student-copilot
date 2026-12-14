@@ -64,3 +64,7 @@ PUT uses the numeric GitHub ID and verifies the public repository name and owner
 POST /sync accepts one to five distinct positive GitHub repository IDs already selected by the caller. Include Origin, X-CSRF-Token and an Idempotency-Key of 1–128 letters, digits, dots, underscores, colons or hyphens. The same key and ID set return the original task ID. Changing the set returns 409. An unselected project or another student's task returns 404.
 
 Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in UTC. A successful result is a list of {github_id,head_sha,previous_sha,synced_at,files,added,modified,removed}. A batch commits together. Failed tasks return an error_code and leave all previous indexes untouched.
+
+## Phase 2 · Day 10 · Project technologies
+
+After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.

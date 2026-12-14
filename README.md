@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0004_sync and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0005_analysis and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -51,6 +51,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s api
 .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir api --no-access-log
 ```
+
+VS Code uses the project’s `.venv` so Pylance can find packages such as Celery locally. Docker has its own Python installation. If VS Code remembers a different interpreter, run **Python: Select Interpreter** and select `.venv\Scripts\python.exe`.
 
 In a second PowerShell terminal from the root run
 
@@ -129,7 +131,7 @@ The roles table holds shared suggestions. Each student has an ordered list in us
 
 Migration 0003_target_roles copies a previous role to first place and leaves an empty profile empty. The original users.role column mirrors the primary for older clients. Downgrading to 0002_repos retains only the primary role. Back up preferences before any downgrade.
 
-## Day 9 · Check a repository for changes
+## Phase 2 · Day 9 · Check a repository for changes
 
 Start the full stack with `docker compose up -d --build --wait`. In [the workspace](http://localhost:3000), select a public project, open **My selections** and choose **Sync**. The first successful check shows a file count and a link to the commit. Repeat the check without changing the project to see **Already up to date**. Refresh the list to see the last successful time after leaving the page.
 
@@ -141,9 +143,19 @@ Start the full stack with `docker compose up -d --build --wait`. In [the workspa
 4. The worker reads the [default branch commit](https://docs.github.com/en/rest/commits/commits#list-commits). A commit SHA identifies one revision. If it changes, the worker fetches the [Git tree](https://docs.github.com/en/rest/git/trees#get-a-tree) for that exact revision. Each file has its own identifier. A new path counts as added, a missing path counts as removed and a different identifier at the same path counts as modified. A rename counts as a removal and an addition.
 5. [database.py](api/database.py) defines the saved path-to-identifier map. The worker saves the new index, commit, time and result together. A failed check leaves the last complete index intact.
 
-This version records metadata only. It skips symlinks, common generated directories, credential filenames and some binary extensions. No file bodies are downloaded or executed. Truncated trees and trees above 20,000 entries are rejected. Removing a project deletes its local index. Completed task summaries remain in the local database.
+Day 9 recorded file metadata only. The index skips symlinks, common generated directories, credential filenames and some binary extensions. Truncated trees and trees above 20,000 entries are rejected. Removing a project deletes its local index and report. Completed task summaries remain in the local database.
 
 Run the focused tests with `docker compose exec -T api python -m unittest test_sync`. Run the PostgreSQL checks with `docker compose exec -T api python -m unittest postgres_identity`. The worker and Redis must be running for browser syncs.
+
+## Phase 2 · Day 10 · Identify project technologies
+
+Open **GitHub projects → My selections**, choose **Sync** on a selected public repository, then expand **Project technologies**. Sync once to populate an older selection even if the commit has stayed the same.
+
+1. [The worker](api/sync.py) checks the latest commit. Each file has a Git identifier that changes when its contents change. Matching paths and identifiers let us reuse previous results. Deleted files drop out of the next successful report.
+2. [The analyzer](api/analysis.py) counts recognized file extensions across eligible paths. It samples up to six files of at most 64 KiB each, prioritizing package.json, requirements.txt and pyproject.toml before Python source. It verifies each downloaded file against its Git identifier and discards the contents without running them.
+3. [The dashboard](web/app/projects.tsx) distinguishes a package declared in a dependency list from a library imported in Python. Follow a file link to inspect the exact commit. A team project can declare FastAPI even if a teammate wrote the entire backend. Individual skill ratings require separate evidence.
+
+The sample and technology catalog are limited. A missing label can mean the file was skipped or the library was unrecognized. Run `docker compose exec -T api python -m unittest test_analysis test_sync` to check the behavior with artificial repositories.
 
 ## Git in this workspace
 
@@ -154,4 +166,4 @@ git --git-dir=.local-history --work-tree=. status
 git --git-dir=.local-history --work-tree=. log --oneline
 ```
 
-Use the same options for add and commit. Keep .local-history with this folder. Remote owner and visibility remain undecided.
+Use the same options for add and commit. Keep .local-history with this folder. The GitHub remote is configured as origin.

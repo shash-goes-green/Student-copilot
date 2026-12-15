@@ -69,6 +69,12 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 18 · Attributed tests
+
+Rule version 2 adds a nullable `test` to each supporting route in GET /skills and GET /skills/{slug}/evidence. A match includes path, sha, line and url for the assertion, separate from the implementation commit. Null means no qualifying match was verified in the sample. A test link indicates static evidence only. It carries no execution result.
+
+One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
+
 ## Phase 3 · Day 17 · Skill ratings
 
 GET /skills returns a list for the signed-in student. Each entry contains slug, name, level, confidence, rationale, rule_version, related and evidence. Rule version 1 derives ratings on demand from active FastAPI and Flask route citations in confirmed non-fork projects. Related skills are currently empty. A project synced before this feature needs another sync to populate `analysis.fork`.

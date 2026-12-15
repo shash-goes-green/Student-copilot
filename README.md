@@ -280,7 +280,30 @@ Confidence describes how strongly the evidence supports the attribution. Linked 
 
 [The rating engine](api/ratings.py) calculates the current result from saved citations each time it is requested. Removing the last qualifying route removes the rating on refresh. Imports and dependency declarations alone cannot earn a rating. Forks and projects with unknown fork status are excluded while upstream comparisons are unavailable.
 
-The live system currently collects FastAPI and Flask route implementations. Only Level 1 with medium confidence is available from live data. The higher-level rules use simulated test and review inputs in [the tests](api/test_ratings.py). Run `docker compose exec -T api python -m unittest test_ratings postgres_identity.PostgreSQLRatingTest` to check the rules and account isolation.
+Day 17 supported Level 1 from live data. Run `docker compose exec -T api python -m unittest test_ratings postgres_identity.PostgreSQLRatingTest` to check the rules and account isolation.
+
+## Phase 3 · Day 18 · Link a test to a route
+
+After syncing, expand **Skill ratings → View supporting code**. Each qualifying implementation has a route link. A matching test adds a separate link to its assertion, the line that checks the expected result. Each link opens the commit that supplied that evidence.
+
+Suppose you implemented a FastAPI GET route for `/status` in `main.py`. The following addition to `test_main.py` can support Level 2 when GitHub links both changes to you.
+
+```python
+from fastapi.testclient import TestClient
+from main import app
+
+client = TestClient(app)
+
+def test_status():
+    response = client.get("/status")
+    assert response.status_code == 200
+```
+
+[The detector](api/route_tests.py) reads Python syntax without importing or executing submitted code. It matches the application module and object, framework, HTTP method and literal path. A test for another endpoint, an unrelated assertion or a teammate’s test cannot raise your level. Level 3 requires a qualifying pair in two distinct eligible projects for the same skill. Confidence remains medium pending independent review. The rating describes test code found in the repository. It cannot tell whether the test passed.
+
+The six-file sample reserves room for implementation and tests when available. History covers up to two Python files, including one eligible `test_*.py` or `*_test.py` file. The detector handles new, undecorated, parameterless `test_` functions using FastAPI TestClient or Flask test_client and a direct status-code equality assertion. It skips fixtures, dynamic URLs, routers with unresolved prefixes and edits to existing tests. A new file needs a clear baseline, such as an initial commit or a head commit without file removals or a matching parent blob.
+
+Sync again after editing a project. The worker rechecks changed file versions, and removing the last matching test lowers the rating. It stores derived identifiers and citations without saving the test body. Run `docker compose exec -T api python -m unittest test_route_tests test_sync test_ratings` to repeat the simulated checks.
 
 ## Git in this workspace
 

@@ -5,7 +5,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test health.test.mjs profile.test.mjs"
+    "test": "tsc app/projects.tsx --jsx react-jsx --module commonjs --target es2022 --skipLibCheck --outDir .next/report-test && node --test health.test.mjs profile.test.mjs report.test.mjs"
   },
   "dependencies": {
     "next": "^16.0.0",

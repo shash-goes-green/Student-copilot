@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
+const changeLabels = {
+  detected: "Newly detected",
+  no_longer_detected: "No longer detected",
+  path_removed: "File left the index",
+  unchecked: "File skipped or unreadable",
+};
+
 type Repo = {
   id: string | null;
   github_id: number;
@@ -13,30 +20,54 @@ type Repo = {
     languages: Record<string, number>;
     sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
     skipped: number;
+    comparison?: {
+      previous_sha: string;
+      changes: { path: string; status: keyof typeof changeLabels; technologies: string[] }[];
+    };
   } | null;
 };
 type Page = { items: Repo[]; next_cursor: number | null };
 type View = "public" | "saved";
 
-function ProjectReport({ repo }: { repo: Repo }) {
+function fileLink(name: string, revision: string, path: string) {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return <a href={`https://github.com/${name}/blob/${revision}/${encoded}`}
+    target="_blank" rel="noreferrer">{path}</a>;
+}
+
+export function ProjectReport({ repo }: { repo: Repo }) {
   const report = repo.analysis;
-  if (!report || !repo.head_sha) return null;
+  const head = repo.head_sha;
+  if (!report || !head) return null;
+  const comparison = report.comparison;
   const languages = Object.entries(report.languages);
   const recognized = report.sources.filter(source => source.technologies.length > 0);
   return <details className="report">
     <summary>Project technologies</summary>
     <p>These findings describe the project. Individual contributions haven’t been assessed.</p>
+    <h4>Changes in dependencies and imports</h4>
+    {!comparison ? <p>Sync after the next commit to compare findings.</p> : <>
+      <p>Comparing <code>{comparison.previous_sha.slice(0, 8)}</code> with <code>{head.slice(0, 8)}</code></p>
+      {comparison.changes.length === 0 ? <p>No changes detected in the sample.</p> :
+        comparison.changes.map(change => {
+          const current = change.status === "detected";
+          return <div className="finding" key={change.status + ":" + change.path}>
+            <strong>{changeLabels[change.status]} · {change.technologies.join(", ")}</strong>
+            <div>{current ? "Current file · " : "Previous file · "}
+              {fileLink(repo.full_name, current ? head : comparison.previous_sha, change.path)}
+            </div>
+          </div>;
+        })}
+    </>}
     <h4>Languages by file extension</h4>
     <div className="languages">{languages.length ? languages.map(([name, count]) =>
       <span key={name}>{name} · {count}</span>) : "No recognized extensions."}</div>
     <h4>Dependencies and imports</h4>
     {recognized.length ? recognized.map(source => {
-      const path = source.path.split("/").map(encodeURIComponent).join("/");
       return <div className="finding" key={source.path}>
         <strong>{source.technologies.join(", ")}</strong>
         <div>{source.kind === "dependency" ? "Declared in " : "Imported in "}
-          <a href={`https://github.com/${repo.full_name}/blob/${repo.head_sha}/${path}`}
-            target="_blank" rel="noreferrer">{source.path}</a>
+          {fileLink(repo.full_name, head, source.path)}
         </div>
       </div>;
     }) : <p>No recognized packages in the files checked.</p>}

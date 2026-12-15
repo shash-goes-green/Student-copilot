@@ -69,6 +69,12 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 13 · File history
+
+On GET /repos?selected=true, `analysis.file_history` contains up to two entries for sampled Python files with recognized imports. Earlier reports may omit the field until synced. An empty list means no eligible sampled files. Each entry contains `path`, `status` and, when available, the file change commit `sha`. Use this SHA for the commit link. The repository head may refer to a later change elsewhere.
+
+Statuses are `self` (author account matches the signed-in student), `other` (different user account), `merge`, `unknown` (no reliable individual account) and `unavailable` (no usable commit result). Temporary history failures such as rate limits leave the technology report usable. Sync again to retry unavailable entries. These records carry no skill rating.
+
 ## Phase 2 · Day 11 · Comparison between analyzed revisions
 
 The optional `analysis.comparison` contains `previous_sha` and `changes`. Each change has a path, technologies and one status. Link `detected` to the current head. Link `no_longer_detected` (parsed again), `path_removed` (absent from the index) and `unchecked` (still indexed but unparsed) to the previous commit. Use only `sources` for current findings.

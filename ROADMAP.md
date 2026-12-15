@@ -83,6 +83,12 @@ The Phase 2 acceptance scenario passed on SQLite and temporary PostgreSQL tables
 
 The [Day 12 walkthrough](README.md#phase-2--day-12--verify-the-sync-lifecycle) describes the simulated GitHub responses and how to repeat the tests. Live GitHub file downloads remain unverified. Phase 3 begins with distinguishing project technologies from individual contributions.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49617237976) passed for Day 12 commit 0b72c62 on main.
+
+## Phase 3 · Day 13 · File history and account matching
+
+Added commit links for up to two sampled Python files with recognized imports. Compare the GitHub author account with the signed-in student and label merge or uncertain results separately. Local tests simulated GitHub responses, including a teammate's work committed by the student and a temporary rate limit. Live file history remains unverified. Inspecting implementation changes and assigning skill ratings remain future steps.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

@@ -196,6 +196,18 @@ docker compose exec -T api python -m unittest -v postgres_identity.PostgreSQLSyn
 
 These checks do not exercise live GitHub downloads or the Celery scheduler. Each finding describes a project. Phase 3 will address who contributed the code.
 
+## Phase 3 · Day 13 · Inspect the latest author of a file
+
+In **GitHub projects → My selections**, sync a selected public project and expand **Project technologies → Latest file changes**. Older reports gain history on the next sync, even if the repository has no new commits.
+
+Phase 2 identified libraries in a sample of files. Now you can inspect the latest change to up to two sampled Python files containing recognized imports. For example, if a teammate wrote a FastAPI route and you fixed a typo yesterday, GitHub may list you as the latest author. Click **View commit** to see which lines changed. The report never awards a skill rating from that link alone.
+
+1. [The worker](api/sync.py) asks [GitHub for commits](https://docs.github.com/en/rest/commits/commits#list-commits) for each eligible path, starting at the analyzed revision. This keeps the report consistent if new commits arrive during sync.
+2. It compares the author’s numeric account ID with the signed-in student's GitHub ID. The committer may be someone else who applied the change. Names, email addresses and commit messages are discarded.
+3. [The dashboard](web/app/projects.tsx) shows the account match and links to the file's latest commit. Merge commits and unclear authorship get separate labels. Dependency declarations alone are ineligible. Repeated syncs reuse available history for the same revision.
+
+Run `docker compose exec -T api python -m unittest test_sync` and `docker compose exec -T web npm test` to verify the worker and rendered reports with synthetic examples.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

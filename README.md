@@ -157,6 +157,23 @@ Open **GitHub projects → My selections**, choose **Sync** on a selected public
 
 The sample and technology catalog are limited. A missing label can mean the file was skipped or the library was unrecognized. Run `docker compose exec -T api python -m unittest test_analysis test_sync` to check the behavior with artificial repositories.
 
+## Phase 2 · Day 11 · Compare project findings
+
+Day 10 showed what the project uses now. Day 11 compares the last two different revisions you successfully analyzed. Open **GitHub projects → My selections → Project technologies → Changes in dependencies and imports** after syncing.
+
+For example, suppose `app.py` switches from `import pandas` to `import flask`. The report links Flask to the current file and pandas to the previous file. Another file can still use pandas. These labels describe what the analyzer saw in each file.
+
+|Dashboard label|Meaning|
+|---|---|
+|Newly detected|The current sample shows this technology at this path for the first time since the previous report.|
+|No longer detected|Both versions were parsed and the newer one lacks this finding.|
+|File left the index|The old path disappeared, for example after deletion or renaming.|
+|File skipped or unreadable|The path still exists. The sample limit, file size or a parsing problem prevented a fresh check.|
+
+[compare_sources](api/analysis.py) compares the technology names at each path. [The sync worker](api/sync.py) saves the latest comparison alongside the current report. Syncing the same commit preserves it. The next different revision replaces it. Removing the project clears both. Historical findings are excluded from the current list.
+
+Run `docker compose exec -T api python -m unittest test_analysis test_sync` and `docker compose exec -T web npm test` to check the comparison and dashboard with synthetic examples.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

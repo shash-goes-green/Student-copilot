@@ -69,6 +69,12 @@ Verified the first and repeated sync through the live browser, Celery, Redis, Gi
 
 Added language counts, sampled dependency declarations and Python imports, with links to the analyzed revision. Sync reuses unchanged findings and removes deleted paths. Local tests used synthetic repositories for content analysis and the dashboard. A live GitHub file download remains unverified. Personal contribution assessment belongs to Phase 3.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49417164780) passed for Day 10 commit 37c04ed on main.
+
+## Phase 2 · Day 11 · Changes in project findings
+
+Compare dependencies and imports per file across the latest two analyzed revisions. Retire old observations from the current report and distinguish missing paths from skipped files. Keep the last comparison through unchanged syncs and failed retries. Test with simulated edits, deletions, unreadable files and sample changes.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

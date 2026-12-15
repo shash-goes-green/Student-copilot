@@ -68,3 +68,9 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 ## Phase 2 · Day 10 · Project technologies
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
+
+## Phase 2 · Day 11 · Comparison between analyzed revisions
+
+The optional `analysis.comparison` contains `previous_sha` and `changes`. Each change has a path, technologies and one status. Link `detected` to the current head. Link `no_longer_detected` (parsed again), `path_removed` (absent from the index) and `unchecked` (still indexed but unparsed) to the previous commit. Use only `sources` for current findings.
+
+The first report has no comparison. An empty changes list means two reports were compared and no file-level technology changes were observed. Syncing an unchanged commit preserves the latest comparison. Failed syncs leave it intact.

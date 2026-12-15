@@ -6,7 +6,7 @@ import httpx
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from database import Repository
+from database import Evidence, Repository
 from sync import describe_change, process_next
 from test_identity import SignedInCase
 from test_repositories import SAMPLE
@@ -204,6 +204,79 @@ class SyncTest(SignedInCase):
         with patch("analysis.read_blob", return_value=body):
             self.run_job(next_revision + [other], "team")
         self.assertEqual(row.analysis["file_history"], [dict(path="api.py", sha="b"*40, status="other")])
+
+    def sync_route(self, head, body, author=42):
+        replies = snapshot(head, {"main.py": head})
+        replies[2][0]["tree"][0]["size"] = len(body)
+        if b"import flask" in body:
+            replies.append(([dict(sha=head*40, parents=[], author=dict(type="User", id=author))], False))
+        with patch("analysis.read_blob", return_value=body):
+            task = self.run_job(replies, head)
+        self.assertEqual(task["state"], "succeeded")
+        self.assertNotIn("main.py", str(task))
+        return self.saved_routes()
+
+    def saved_routes(self):
+        return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["saved_evidence"]
+
+    def test_original_route_survives_edits_and_retires_on_removal(self):
+        base = b"import flask\napp = flask.Flask(__name__)\n"
+        code = base + b"@app.get('/private_marker')\ndef home():\n    return 1"
+        first = self.sync_route("a", code)
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first[0]["line"], 3)
+        self.assertEqual(first[0]["sha"], "a"*40)
+        self.assertNotIn("private_marker", str(first))
+        self.run_job(snapshot("a", {})[:2], "repeat")
+        self.assertEqual(self.saved_routes(), first)
+        self.assertEqual(self.sync_route("b", b"# moved\n" + code, 77), first)
+        failed = self.run_job(snapshot("c", {}, True), "failure")
+        self.assertEqual(failed["state"], "failed")
+        self.assertEqual(self.saved_routes(), first)
+        self.assertEqual(self.sync_route("d", b"import", 77), [])
+        self.assertIsNotNone(self.db.scalar(sa.select(Evidence.id)))
+        self.assertEqual(self.sync_route("e", b"# checked\n" + code, 77), first)
+        self.assertEqual(self.sync_route("f", base, 77), [])
+        self.assertIsNone(self.db.scalar(sa.select(Evidence.id)))
+
+    def test_citations_are_private_and_deleted_with_file_or_selection(self):
+        code = b"import flask\napp = flask.Flask(__name__)\n@app.route('/')\ndef index():\n    return 1"
+        self.assertEqual(len(self.sync_route("a", code)), 1)
+        self.run_job(snapshot("b", {}), "remove-file")
+        self.assertIsNone(self.db.scalar(sa.select(Evidence.id)))
+        self.assertEqual(len(self.sync_route("c", code)), 1)
+        owner, headers = self.client, self.headers
+        self.client = self.browser()
+        self.account(98, "other")
+        self.login()
+        self.assertEqual(self.client.get("/api/v1/repos?selected=true").json()["items"], [])
+        url = "/api/v1/repos/" + self.repo["id"]
+        self.assertEqual(self.client.delete(url, headers=self.headers).status_code, 404)
+        self.assertEqual(owner.delete(url, headers=headers).status_code, 204)
+        self.assertIsNone(self.db.scalar(sa.select(Evidence.id)))
+
+    def test_day_15_citations_backfill_without_new_commit(self):
+        code = b"import flask\napp = flask.Flask(__name__)\n@app.route('/')\ndef index():\n    return 1"
+        self.sync_route("a", code)
+        self.db.execute(sa.delete(Evidence))
+        self.db.commit()
+        with patch("sync.read_blob", return_value=code) as read:
+            self.run_job(snapshot("a", {})[:2], "backfill")
+            self.run_job(snapshot("a", {})[:2], "repeat")
+            read.assert_called_once()
+        self.assertEqual(len(self.saved_routes()), 1)
+
+    def test_day_15_upgrade_after_teammate_edit(self):
+        code = b"import flask\napp = flask.Flask(__name__)\n@app.route('/')\ndef index():\n    return 1"
+        self.sync_route("a", code)
+        row = self.db.scalar(sa.select(Repository))
+        row.analysis = {k: v for k, v in row.analysis.items() if k != "evidence_synced"}
+        self.db.execute(sa.delete(Evidence))
+        self.db.commit()
+        with patch("sync.read_blob", return_value=code) as read:
+            saved = self.sync_route("b", b"# change\n" + code, 77)
+            self.assertEqual(read.call_args.args[2], "a"*40)
+        self.assertEqual([(e["line"], e["sha"]) for e in saved], [(3, "a"*40)])
 
     def test_compare_only_verified_parent_and_retry_on_same_head(self):
         replies = snapshot("a", {"main.py": "1"})

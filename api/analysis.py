@@ -178,7 +178,7 @@ def analyze(user, root, files, entries, previous, *, current_bodies=None):
             continue
         body = read_blob(user, root, digest, size)
         labels = detect(name, body)
-        if current_bodies is not None and labels and name.endswith(".py"):
+        if current_bodies is not None and labels is not None and name.endswith(".py"):
             current_bodies[path] = body
         if labels is not None:
             sources.append(dict(path=path, sha=digest, technologies=labels,

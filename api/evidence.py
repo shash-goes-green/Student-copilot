@@ -1,0 +1,55 @@
+"""Match saved citations to the current route inventory without saving source text."""
+import ast
+import hashlib
+from uuid import uuid4
+
+from database import Evidence
+from route_evidence import route_evidence
+
+
+def inventory(path, body):
+    routes = {}
+    route_evidence(ast.Module(body=[], type_ignores=[]), ast.parse(body.decode("utf-8-sig")),
+                   inventory=routes)
+    return {(skill, line): hashlib.sha256(
+        "\0".join((path, skill, method, pattern)).encode("utf-8", "surrogatepass")
+    ).hexdigest() for (skill, line), (method, pattern) in routes.items()}
+
+
+def reconcile(db, repo, prepared):
+    """Run under the repository lock, in the same transaction as its report."""
+    inventories, legacy = prepared
+    existing = {row.fingerprint for row in repo.evidence}
+    for row in repo.evidence:
+        blob = repo.file_index.get(row.path)
+        if blob is None:
+            db.delete(row)
+        elif row.path in inventories and blob != row.verified_blob:
+            if row.fingerprint in inventories[row.path].values():
+                row.verified_blob = blob
+            else:
+                db.delete(row)
+
+    candidates = list(legacy)
+    candidates.extend((entry, inventories.get(entry["path"], {}), repo.file_index[entry["path"]])
+                      for entry in repo.analysis["file_history"])
+    for entry, routes, verified in candidates:
+        if entry["status"] != "self":
+            continue
+        path = entry["path"]
+        for item in entry.get("change", {}).get("evidence", []):
+            fingerprint = routes.get((item["skill"], item["line"]))
+            if fingerprint and fingerprint not in existing:
+                if path in inventories:
+                    if fingerprint not in inventories[path].values():
+                        continue
+                    verified = repo.file_index[path]
+                db.add(Evidence(id=uuid4(), repo_id=repo.id, path=path, skill=item["skill"],
+                                fingerprint=fingerprint, verified_blob=verified,
+                                sha=entry["sha"], line=item["line"]))
+                existing.add(fingerprint)
+
+
+def saved_routes(repo):
+    return [dict(id=row.id, skill=row.skill, kind="route", path=row.path, sha=row.sha, line=row.line)
+            for row in repo.evidence if (repo.file_index or {}).get(row.path) == row.verified_blob]

@@ -35,7 +35,7 @@ def bindings(tree):
     return counts
 
 
-def route_evidence(before, after):
+def route_evidence(before, after, *, inventory=None):
     # Ignore reformatting, handler renames and unchanged routes even if only
     # this commit added the library import. Keep paths and names in memory.
     old_routes = {route_key(d) for fn in before.body if isinstance(fn, FUNCTIONS)
@@ -81,7 +81,10 @@ def route_evidence(before, after):
                 if not skill or counts[name] != 1:
                     continue
                 if key[0] in METHODS or (skill == "flask" and key[0] == "route"):
-                    findings.append(dict(skill=skill, kind="route", line=decorator.lineno))
+                    if inventory is not None:
+                        inventory[skill, decorator.lineno] = key
+                    else:
+                        findings.append(dict(skill=skill, kind="route", line=decorator.lineno))
                     old_routes.add(key)
                     if len(findings) == MAX_FINDINGS:
                         return findings

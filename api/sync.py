@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from analysis import MAX_BYTES, VERSION, analyze, compare_sources, read_blob
 from contributions import compare_python
 from database import Repository, Task, User, get_session
+from evidence import inventory, reconcile
 from identity import authenticated, limit
 from repositories import available, github
 
@@ -161,6 +162,7 @@ def inspect_change(user, root, parents, source, bodies):
     after = bodies.get(path)
     if after is None:
         after = read_blob(user, root, source["sha"])
+        bodies[path] = after
     return compare_python(before, after)
 
 
@@ -233,11 +235,34 @@ def inspect_repo(user, repo):
                 changes=compare_sources(prior["sources"], report["sources"], files),
             )
     report = {**report, "file_history": file_history(user, root, head, report, bodies)}
+    # Day 15 reports already contain citations but lack stable route fingerprints.
+    # Fetch an eligible cached blob once if its citation has never been stored.
+    stored = {(row.path, row.sha, row.line) for row in repo.evidence}
+    for entry in report["file_history"]:
+        path = entry["path"]
+        if entry["status"] == "self" and path not in bodies and any(
+                (path, entry["sha"], item["line"]) not in stored
+                for item in entry.get("change", {}).get("evidence", [])):
+            bodies[path] = read_blob(user, root, files[path])
+    inventories = {path: inventory(path, body) for path, body in bodies.items()}
+    legacy = []
+    if repo.head_sha != head and not prior.get("evidence_synced"):
+        # The first post-upgrade sync may already contain someone else's edit.
+        for entry in prior.get("file_history", []):
+            path = entry["path"]
+            if (entry["status"] != "self" or path not in files or path not in old
+                    or not entry.get("change", {}).get("evidence")):
+                continue
+            routes = inventories.get(path) if old[path] == files[path] else None
+            if routes is None:
+                routes = inventory(path, read_blob(user, root, old[path]))
+            legacy.append((entry, routes, old[path]))
+    report["evidence_synced"] = True
     stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
                  files=len(files), added=len(files.keys() - old.keys()),
                  removed=len(old.keys() - files.keys()),
                  modified=sum(files[p] != old[p] for p in files.keys() & old.keys()))
-    return files, stats, report
+    return files, stats, report, (inventories, legacy)
 
 
 def process_next(db):
@@ -281,10 +306,11 @@ def process_next(db):
             raise SyncFailure("newer_sync")
         checked = datetime.now(timezone.utc)
         for row in rows:
-            row.file_index, stats, row.analysis = updates[row.id]
+            row.file_index, stats, row.analysis, prepared = updates[row.id]
+            reconcile(db, row, prepared)
             row.head_sha = stats["head_sha"]
             row.synced_at = checked
-        task.result = [dict(stats, synced_at=checked.isoformat()) for _, stats, _ in updates.values()]
+        task.result = [dict(stats, synced_at=checked.isoformat()) for _, stats, _, _ in updates.values()]
         task.state, task.error_code = "succeeded", None
     except SyncFailure as exc:
         task.state, task.error_code = "failed", str(exc)

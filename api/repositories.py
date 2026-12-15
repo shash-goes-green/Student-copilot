@@ -11,6 +11,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from database import Repository, User, get_session
+from evidence import saved_routes
 from identity import authenticated, limit as throttle
 
 router = APIRouter(prefix="/api/v1/repos")
@@ -48,10 +49,14 @@ def available(item, user):
 
 
 def summary(github_id, full_name, saved):
+    analysis = saved.analysis if saved else None
+    if analysis:
+        analysis = {k: v for k, v in analysis.items() if k != "evidence_synced"}
     return dict(id=saved.id if saved else None, github_id=github_id, full_name=full_name,
                 selected=saved is not None, head_sha=saved.head_sha if saved else None,
                 synced_at=saved.synced_at if saved else None,
-                analysis=saved.analysis if saved else None)
+                analysis=analysis,
+                saved_evidence=saved_routes(saved) if saved else [])
 
 
 @router.get("")

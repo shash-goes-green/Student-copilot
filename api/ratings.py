@@ -35,14 +35,23 @@ def support(db, owner):
     for repo in db.scalars(query).unique():
         if (repo.analysis or {}).get("fork") is not False:
             continue
+        fingerprints = {row.id: row.fingerprint for row in repo.evidence}
+        links = repo.analysis.get("_test_links", {})
         for item in saved_routes(repo):
             if item["skill"] not in SKILLS:
                 continue
             path = quote(item["path"], safe="/")
             url = f"https://github.com/{repo.full_name}/blob/{item['sha']}/{path}#L{item['line']}"
+            test = None
+            link = links.get(fingerprints[item["id"]])
+            if (link and link["app"] == item["path"] and repo.file_index.get(link["app"]) == link["app_blob"]
+                    and repo.file_index.get(link["path"]) == link["blob"]):
+                test_path = quote(link["path"], safe="/")
+                test = dict(path=link["path"], sha=link["sha"], line=link["line"],
+                            url=f"https://github.com/{repo.full_name}/blob/{link['sha']}/{test_path}#L{link['line']}")
             grouped[item["skill"]].append(dict(
                 **item, repo_id=repo.id, project=repo.full_name, lines=[item["line"]],
-                url=url, excluded=False))
+                url=url, excluded=False, test=test))
     return grouped
 
 
@@ -51,17 +60,17 @@ def skills(auth=Depends(authenticated), db: Session = Depends(get_session)):
     ratings = []
     for slug, items in sorted(support(db, auth[0].user_id).items()):
         projects = {item["repo_id"] for item in items}
-        # Only linked implementation is collected today. Project tests and
-        # reviews need their own attribution before they can affect a rating.
-        level, confidence = rate(projects)
+        tested = {item["repo_id"] for item in items if item["test"]}
+        level, confidence = rate(projects, tested=tested)
         routes = "route" if len(items) == 1 else "routes"
         repos = "project" if len(projects) == 1 else "projects"
+        tests = (f"Matching test code is linked to you in {len(tested)} "
+                 f"{'project' if len(tested) == 1 else 'projects'}. Test results are unverified."
+                 if tested else "No matching test has been linked to you.")
         rationale = (f"GitHub links you to {len(items)} {SKILLS[slug]} {routes} "
-                     f"across {len(projects)} {repos}. "
-                     "The implementation is linked to your account. Independent review and "
-                     "tests attributable to you have not been verified.")
+                     f"across {len(projects)} {repos}. {tests} Independent review is pending.")
         ratings.append(dict(slug=slug, name=SKILLS[slug], level=level, confidence=confidence,
-                            rationale=rationale, related=[], rule_version=1, evidence=items))
+                            rationale=rationale, related=[], rule_version=2, evidence=items))
     return ratings
 
 

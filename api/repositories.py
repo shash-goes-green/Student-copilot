@@ -51,7 +51,11 @@ def available(item, user):
 def summary(github_id, full_name, saved):
     analysis = saved.analysis if saved else None
     if analysis:
-        analysis = {k: v for k, v in analysis.items() if k != "evidence_synced"}
+        analysis = {k: v for k, v in analysis.items() if k not in ("evidence_synced", "_test_links")}
+        if "file_history" in analysis:
+            analysis["file_history"] = [
+                {**entry, "change": {k: v for k, v in entry["change"].items() if k != "_checks"}}
+                if "change" in entry else entry for entry in analysis["file_history"]]
     return dict(id=saved.id if saved else None, github_id=github_id, full_name=full_name,
                 selected=saved is not None, head_sha=saved.head_sha if saved else None,
                 synced_at=saved.synced_at if saved else None,

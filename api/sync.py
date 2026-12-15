@@ -16,6 +16,7 @@ from database import Repository, Task, User, get_session
 from evidence import inventory, reconcile
 from identity import authenticated, limit
 from repositories import available, github
+from route_tests import is_test
 
 router = APIRouter(prefix="/api/v1")
 
@@ -135,7 +136,7 @@ def describe_change(commits, github_id):
     return result
 
 
-def inspect_change(user, root, parents, source, bodies):
+def inspect_change(user, root, parents, source, bodies, head_files):
     """Only compare the same eligible path against its actual single parent."""
     path = source["path"]
     before = b""
@@ -152,24 +153,39 @@ def inspect_change(user, root, parents, source, bodies):
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
         if path not in index:
-            # A rename and a genuinely new file are indistinguishable here.
-            return {"kind": "no_baseline"}
-        entry = next(e for e in tree["tree"] if e.get("path") == path)
-        size = entry.get("size")
-        if type(size) is not int or not 0 <= size <= MAX_BYTES:
-            return {"kind": "unreadable"}
-        before = read_blob(user, root, index[path], size)
+            # Only treat a new test as an addition at this exact head, with
+            # no removed paths or identical file that could explain a rename.
+            if (not is_test(path) or head_files is None or not index.keys() <= head_files.keys()
+                    or source["sha"] in index.values()):
+                return {"kind": "no_baseline"}
+        else:
+            entry = next(e for e in tree["tree"] if e.get("path") == path)
+            size = entry.get("size")
+            if type(size) is not int or not 0 <= size <= MAX_BYTES:
+                return {"kind": "unreadable"}
+            before = read_blob(user, root, index[path], size)
     after = bodies.get(path)
     if after is None:
         after = read_blob(user, root, source["sha"])
         bodies[path] = after
-    return compare_python(before, after)
+    return compare_python(before, after, test_file=is_test(path))
 
 
-def file_history(user, root, head, report, bodies):
+def file_history(user, root, head, report, bodies, files, previous):
     # A file can return to an earlier blob after edits. Cache history by revision only.
-    sources = [s for s in report["sources"] if s["kind"] == "import" and s["technologies"]]
+    sources = [s for s in report["sources"] if s["kind"] == "import" and s["technologies"]
+               and not is_test(s["path"])]
+    sources.sort(key=lambda s: not {"FastAPI", "Flask"}.intersection(s["technologies"]))
+    tests = [s for s in report["sources"] if is_test(s["path"])]
+    if tests:
+        sources = sources[:1] + tests[:1]
     cached = {row["path"]: row for row in report.get("file_history", [])}
+    # Recheck authorship on a new head. A previously checked test addition can
+    # be reused when GitHub still points to the same commit and file content.
+    old_blobs = {s["path"]: s["sha"] for s in previous.get("sources", [])}
+    checked_tests = {(e["path"], e["sha"], old_blobs.get(e["path"])): e["change"]
+                     for e in previous.get("file_history", [])
+                     if e["status"] == "self" and "_checks" in e.get("change", {})}
     history = []
     blocked = False
     for source in sources[:HISTORY_LIMIT]:
@@ -178,7 +194,8 @@ def file_history(user, root, head, report, bodies):
         summary = prior.get("change", {})
         retry = prior.get("status") == "self" and (
             summary.get("kind") in (None, "unavailable") or
-            ("added" in summary and "evidence" not in summary))
+            ("added" in summary and ("evidence" not in summary or
+                                     (is_test(path) and "_checks" not in summary))))
         if prior and prior["status"] != "unavailable" and not retry:
             history.append(prior)
             continue
@@ -188,8 +205,13 @@ def file_history(user, root, head, report, bodies):
                 commits, _ = github(user, root + "/commits", sha=head, path=path, per_page=1)
                 change = describe_change(commits, user.github_id)
                 if change["status"] == "self":
+                    verified = checked_tests.get((path, change["sha"], source["sha"]))
+                    if verified is not None:
+                        history.append(dict(path=path, change=verified, **change))
+                        continue
                     try:
-                        change["change"] = inspect_change(user, root, commits[0]["parents"], source, bodies)
+                        change["change"] = inspect_change(user, root, commits[0]["parents"], source,
+                                                          bodies, files if change["sha"] == head else None)
                     except SyncFailure:
                         change["change"] = {"kind": "unavailable"}
                     except HTTPException as exc:
@@ -220,7 +242,8 @@ def inspect_repo(user, repo):
     old = repo.file_index or {}
     prior = repo.analysis if repo.analysis and repo.analysis.get("version") == VERSION else {}
     bodies = {}
-    if head == repo.head_sha and repo.file_index is not None and prior:
+    upgrade = "_test_links" not in prior and any(is_test(path) for path in old)
+    if head == repo.head_sha and repo.file_index is not None and prior and not upgrade:
         files = old
         report = prior
     else:
@@ -229,13 +252,15 @@ def inspect_repo(user, repo):
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
         report = analyze(user, root, files, tree["tree"], prior, current_bodies=bodies)
+        if head == repo.head_sha and "comparison" in prior:
+            report["comparison"] = prior["comparison"]
         if prior and repo.head_sha and repo.head_sha != head:
             report["comparison"] = dict(
                 previous_sha=repo.head_sha,
                 changes=compare_sources(prior["sources"], report["sources"], files),
             )
     report = {**report, "fork": metadata.get("fork") if type(metadata.get("fork")) is bool else None,
-              "file_history": file_history(user, root, head, report, bodies)}
+              "file_history": file_history(user, root, head, report, bodies, files, prior)}
     # Day 15 reports already contain citations but lack stable route fingerprints.
     # Fetch an eligible cached blob once if its citation has never been stored.
     stored = {(row.path, row.sha, row.line) for row in repo.evidence}
@@ -245,7 +270,37 @@ def inspect_repo(user, repo):
                 (path, entry["sha"], item["line"]) not in stored
                 for item in entry.get("change", {}).get("evidence", [])):
             bodies[path] = read_blob(user, root, files[path])
-    inventories = {path: inventory(path, body) for path, body in bodies.items()}
+    checks = [(entry, check) for entry in report["file_history"]
+              if entry["status"] == "self" and is_test(entry["path"])
+              for check in entry.get("change", {}).get("_checks", [])]
+    # Reuse a confirmed pairing only while both file versions still match.
+    authors = {e["path"]: e for e in report["file_history"]}
+    links = {}
+    for key, link in prior.get("_test_links", {}).items():
+        current = authors.get(link["path"])
+        if current and (current["status"] != "self" or current["sha"] != link["sha"]):
+            continue
+        if files.get(link["path"]) == link["blob"] and files.get(link["app"]) == link["app_blob"]:
+            links[key] = link
+    targets = {}
+    if checks and (head != repo.head_sha or "_test_links" not in prior or
+                   any(e["path"] in bodies for e, _ in checks)):
+        for source in report["sources"]:
+            path = source["path"]
+            if (source["kind"] == "import" and not is_test(path) and path not in bodies
+                    and {"FastAPI", "Flask"}.intersection(source["technologies"])):
+                bodies[path] = read_blob(user, root, source["sha"])
+    inventories = {}
+    for path, body in bodies.items():
+        local = {}
+        inventories[path] = inventory(path, body, local)
+        targets.update({key: (path, fingerprint) for key, fingerprint in local.items()})
+    for entry, check in checks:
+        if check["target"] in targets:
+            app, fingerprint = targets[check["target"]]
+            links[fingerprint] = dict(path=entry["path"], sha=entry["sha"], line=check["line"],
+                                      blob=files[entry["path"]], app=app, app_blob=files[app])
+    report["_test_links"] = links
     legacy = []
     if repo.head_sha != head and not prior.get("evidence_synced"):
         # The first post-upgrade sync may already contain someone else's edit.

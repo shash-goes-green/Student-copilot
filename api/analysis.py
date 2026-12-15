@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from identity import limit
+from route_tests import is_test
 
 VERSION = 1
 MAX_BYTES = 64 * 1024
@@ -165,7 +166,15 @@ def analyze(user, root, files, entries, previous, *, current_bodies=None):
     cache = {row["path"]: row for row in previous.get("sources", [])}
     sources = []
     checked = 0
-    for _, _, path, name in sorted(candidates):
+    ordered = sorted(candidates)
+    # Reserve room for a test alongside implementation when both are available.
+    for predicate in (is_test, lambda p: p.endswith(".py") and not is_test(p)):
+        choice = next((item for item in ordered if predicate(item[2])
+                       and type(sizes.get(item[2])) is int and 0 < sizes[item[2]] <= MAX_BYTES), None)
+        if choice and ordered.index(choice) >= SAMPLE:
+            ordered.remove(choice)
+            ordered.insert(SAMPLE - 2, choice)
+    for _, _, path, name in ordered:
         size = sizes.get(path)
         if type(size) is not int or not 0 < size <= MAX_BYTES:
             continue

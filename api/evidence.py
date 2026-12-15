@@ -5,15 +5,22 @@ from uuid import uuid4
 
 from database import Evidence
 from route_evidence import route_evidence
+from route_tests import is_test, target
 
 
-def inventory(path, body):
-    routes = {}
+def inventory(path, body, targets=None):
+    if is_test(path):
+        return {}
+    routes, apps = {}, {}
     route_evidence(ast.Module(body=[], type_ignores=[]), ast.parse(body.decode("utf-8-sig")),
-                   inventory=routes)
-    return {(skill, line): hashlib.sha256(
+                   inventory=routes, targets=apps)
+    fingerprints = {(skill, line): hashlib.sha256(
         "\0".join((path, skill, method, pattern)).encode("utf-8", "surrogatepass")
     ).hexdigest() for (skill, line), (method, pattern) in routes.items()}
+    if targets is not None:
+        for (skill, line), (name, method, pattern) in apps.items():
+            targets[target(path, name, skill, method, pattern)] = fingerprints[skill, line]
+    return fingerprints
 
 
 def reconcile(db, repo, prepared):
@@ -52,4 +59,5 @@ def reconcile(db, repo, prepared):
 
 def saved_routes(repo):
     return [dict(id=row.id, skill=row.skill, kind="route", path=row.path, sha=row.sha, line=row.line)
-            for row in repo.evidence if (repo.file_index or {}).get(row.path) == row.verified_blob]
+            for row in repo.evidence if not is_test(row.path)
+            and (repo.file_index or {}).get(row.path) == row.verified_blob]

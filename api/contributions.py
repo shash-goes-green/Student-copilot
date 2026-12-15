@@ -4,6 +4,7 @@ from collections import Counter
 
 from analysis import MAX_BYTES
 from route_evidence import route_evidence
+from route_tests import new_assertions
 
 
 def structure(data):
@@ -35,12 +36,13 @@ def structure(data):
     return statements, signals, tree
 
 
-def compare_python(before, after):
+def compare_python(before, after, *, test_file=False):
     """Count statement differences as observations, never as a skill score."""
     try:
         old, previous, old_tree = structure(before)
         new, current, new_tree = structure(after)
-        evidence = route_evidence(old_tree, new_tree)
+        evidence = [] if test_file else route_evidence(old_tree, new_tree)
+        checks = new_assertions(old_tree, new_tree) if test_file else []
     except (ValueError, SyntaxError, RecursionError, OverflowError):
         return {"kind": "unreadable"}
     added = (new - old).total()
@@ -55,5 +57,8 @@ def compare_python(before, after):
         kind = "removed"
     else:
         kind = "no_signal"
-    return dict(kind=kind, added=added, removed=removed, calls_delta=calls, flow_delta=flow,
-                evidence=evidence)
+    result = dict(kind=kind, added=added, removed=removed, calls_delta=calls, flow_delta=flow,
+                  evidence=evidence)
+    if test_file:
+        result["_checks"] = checks
+    return result

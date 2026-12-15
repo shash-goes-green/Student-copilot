@@ -35,7 +35,7 @@ def bindings(tree):
     return counts
 
 
-def route_evidence(before, after, *, inventory=None):
+def route_evidence(before, after, *, inventory=None, targets=None):
     # Ignore reformatting, handler renames and unchanged routes even if only
     # this commit added the library import. Keep paths and names in memory.
     old_routes = {route_key(d) for fn in before.body if isinstance(fn, FUNCTIONS)
@@ -66,7 +66,7 @@ def route_evidence(before, after, *, inventory=None):
                 continue
             qualified = imports.get(base, "") + suffix
             if qualified in CONSTRUCTORS:
-                apps[node.targets[0].id] = CONSTRUCTORS[qualified]
+                apps[node.targets[0].id] = qualified
         elif isinstance(node, FUNCTIONS) and node.name not in old_functions:
             if not any(isinstance(stmt, ast.Return) and stmt.value is not None
                        and not (isinstance(stmt.value, ast.Constant) and stmt.value.value is Ellipsis)
@@ -77,12 +77,18 @@ def route_evidence(before, after, *, inventory=None):
                 if not key or key in old_routes:
                     continue
                 name = decorator.func.value.id
-                skill = apps.get(name)
+                skill = CONSTRUCTORS.get(apps.get(name))
                 if not skill or counts[name] != 1:
                     continue
                 if key[0] in METHODS or (skill == "flask" and key[0] == "route"):
                     if inventory is not None:
                         inventory[skill, decorator.lineno] = key
+                        # A blueprint or router may have a prefix we cannot resolve here.
+                        if targets is not None and apps[name] in ("fastapi.FastAPI", "flask.Flask"):
+                            method = key[0]
+                            if method != "route" or not decorator.keywords:
+                                targets[skill, decorator.lineno] = (
+                                    name, "get" if method == "route" else method, key[1])
                     else:
                         findings.append(dict(skill=skill, kind="route", line=decorator.lineno))
                     old_routes.add(key)

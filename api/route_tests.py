@@ -1,6 +1,7 @@
 """Static checks for an imported application, a request and a status assertion."""
 import ast
 import hashlib
+from collections import Counter
 
 from route_evidence import METHODS
 
@@ -57,22 +58,35 @@ def assertion_key(expr, clients, responses):
 
 
 def assertions(tree):
+    # Rebinding the client or imported app at module scope makes attribution ambiguous.
+    names = Counter()
+    for node in tree.body:
+        if isinstance(node, (ast.ImportFrom, ast.Import)):
+            names.update(item.asname or item.name.split(".")[0] for item in node.names)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names[node.name] += 1
+        else:
+            names.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name)
+                         and isinstance(n.ctx, (ast.Store, ast.Del)))
     imports, clients = {}, {}
     for node in tree.body:
         if isinstance(node, ast.ImportFrom) and not node.level and node.module:
             for item in node.names:
                 if item.name == "*":
                     return
-                imports[item.asname or item.name] = node.module, item.name
+                alias = item.asname or item.name
+                if names[alias] == 1:
+                    imports[alias] = node.module, item.name
         elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             name = node.targets[0].id
             imports.pop(name, None)
             clients.pop(name, None)
             binding = client(node.value, imports)
-            if binding:
+            if binding and names[name] == 1:
                 clients[name] = binding
         elif isinstance(node, ast.FunctionDef) and node.name.startswith("test_") and not node.decorator_list:
-            if node.args.args or node.args.posonlyargs or node.args.kwonlyargs:
+            if (names[node.name] != 1 or node.args.args or node.args.posonlyargs or node.args.kwonlyargs
+                    or node.args.vararg or node.args.kwarg):
                 continue
             local, responses = clients.copy(), {}
             for stmt in node.body:

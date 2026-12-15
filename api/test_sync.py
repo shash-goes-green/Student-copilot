@@ -219,6 +219,58 @@ class SyncTest(SignedInCase):
     def saved_routes(self):
         return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["saved_evidence"]
 
+    def test_student_test_addition_repeat_and_removal(self):
+        app = b"import flask\napp = flask.Flask(__name__)\n@app.get('/')\ndef index():\n    return 1"
+        test = b"from main import app\ndef test_home():\n    c = app.test_client()\n    assert c.get('/').status_code == 200"
+        self.sync_route("a", app)
+        def author(head, parents):
+            return ([dict(sha=head*40, parents=parents, author=dict(type="User", id=42))], False)
+        replies = snapshot("b", {"main.py": "a", "test_main.py": "2"})
+        for entry in replies[2][0]["tree"]:
+            entry["size"] = 100
+        replies.extend([author("a", []), author("b", [{"sha": "a"*40}]),
+                        (dict(sha="a"*40, tree=dict(sha="f"*40)), False),
+                        snapshot("a", {"main.py": "a"})[2]])
+        with patch("analysis.read_blob", return_value=test), patch("sync.read_blob", return_value=app):
+            self.run_job(replies, "b")
+        rating, = self.client.get("/api/v1/skills").json()
+        self.assertEqual((rating["level"], rating["confidence"]), (2, "medium"))
+        self.assertEqual(rating["evidence"][0]["test"]["url"],
+                         "https://github.com/student/demo/blob/" + "b"*40 + "/test_main.py#L4")
+        saved = self.client.get("/api/v1/repos?selected=true").json()
+        self.assertNotIn("_checks", str(saved))
+        self.assertNotIn("_test_links", str(saved))
+        self.run_job(replies[:2], "repeat")
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [rating])
+        teammate = ([dict(sha="c"*40, parents=[], author=dict(type="User", id=77))], False)
+        edited = snapshot("c", {"main.py": "c", "test_main.py": "2"})
+        for entry in edited[2][0]["tree"]:
+            entry["size"] = 100
+        with patch("analysis.read_blob", return_value=b"# comment\n" + app):
+            self.run_job(edited + [teammate, author("b", [{"sha": "a"*40}])], "c")
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [rating])
+        removed = snapshot("d", {"main.py": "c"})
+        removed[2][0]["tree"][0]["size"] = 100
+        self.run_job(removed + [teammate], "d")
+        self.assertEqual(self.client.get("/api/v1/skills").json()[0]["level"], 1)
+
+    def test_fastapi_matching_route_and_author_required(self):
+        app = b"from fastapi import FastAPI\napp = FastAPI()\n@app.get('/x')\ndef index():\n    return 1"
+        test = (b"from main import app\nfrom fastapi.testclient import TestClient\nclient = TestClient(app)\n"
+                b"def test_x():\n    result = client.get('/x')\n    assert result.status_code == 200")
+        for head, author, body, level in [
+            ("a", 77, test, 1), ("b", 42, test.replace(b"/x", b"/y"), 1),
+            ("c", 42, test.replace(b".get(", b".post("), 1), ("d", 42, test, 2)]:
+            replies = snapshot(head, {"main.py": head, "test_app.py": head})
+            for entry in replies[2][0]["tree"]:
+                entry["size"] = 100
+            for uid in (42, author):
+                replies.append(([dict(sha=head*40, parents=[], author=dict(type="User", id=uid))], False))
+            with patch("analysis.read_blob", side_effect=[app, body]):
+                self.run_job(replies, head)
+            rating, = self.client.get("/api/v1/skills").json()
+            self.assertEqual(rating["level"], level)
+
     def test_original_route_survives_edits_and_retires_on_removal(self):
         base = b"import flask\napp = flask.Flask(__name__)\n"
         code = base + b"@app.get('/private_marker')\ndef home():\n    return 1"

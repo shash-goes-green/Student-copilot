@@ -35,6 +35,8 @@ def test_create():
 
     def test_no_credit_for_unrelated_or_existing_assertions(self):
         for source in (FAST.replace("response.status_code", "other.status_code"),
+                       FAST + "\nclient = fake()",
+                       FAST + "\ndef test_health(): pass",
                        FAST.replace("def test_", "def helper_"),
                        FAST.replace("200", "expected"),
                        FAST.replace("assert response", "response = fake()\n    assert response"),

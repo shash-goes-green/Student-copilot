@@ -66,6 +66,21 @@ class RatingTest(SignedInCase):
         self.assertEqual(owner.delete("/api/v1/repos/" + str(rid), headers=headers).status_code, 204)
         self.assertEqual(owner.get(base).json(), [])
 
+    def test_two_tested_projects_and_stale_test_downgrade(self):
+        self.sign_in()
+        for number in (1, 2):
+            repo = self.db.get(Repository, self.project(number))
+            repo.file_index = {**repo.file_index, "test_app.py": "d"*40}
+            link = dict(app="app/route #1.py", app_blob="b"*40, path="test_app.py",
+                        blob="d"*40, sha="e"*40, line=5)
+            repo.analysis = {**repo.analysis, "_test_links": {"f"*64: link}}
+            self.db.commit()
+            rating, = self.client.get("/api/v1/skills").json()
+            self.assertEqual((rating["level"], rating["confidence"]), (number + 1, "medium"))
+        repo.file_index = {**repo.file_index, "test_app.py": "0"*40}
+        self.db.commit()
+        self.assertEqual(self.client.get("/api/v1/skills").json()[0]["level"], 2)
+
     def test_multiple_projects_do_not_imply_tests(self):
         self.sign_in()
         self.project(1)

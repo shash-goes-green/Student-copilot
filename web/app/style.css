@@ -17,6 +17,17 @@ p { margin: 8px 0 0; color: #4b615a; }
 .hero p { font-size: 1.1rem; max-width: 54ch; }
 .panel { padding: clamp(20px, 3vw, 34px); border-radius: 20px; background: white; border: 1px solid #d5ded5; }
 .projects { margin-top: 22px; }
+.ratings { margin-top: 22px; }
+.ratings .row { flex-wrap: wrap; gap: 8px 14px; }
+.ratings summary { color: #155844; cursor: pointer; font-weight: 600; }
+.skill-rating { margin: 14px 0; padding: 16px; border-radius: 12px; background: #f5f6f0; }
+.skill-rating h3 { margin: 0 auto 0 0; }
+.skill-rating span { background: #e3efde; padding: 3px 10px; border-radius: 14px; font-size: .88rem; }
+.skill-rating span::first-letter { text-transform: uppercase; }
+.skill-rating details, .rating-guide { margin-top: 12px; }
+.skill-rating ul { padding-left: 20px; margin: 8px 0 0; }
+.skill-rating li + li { margin-top: 8px; }
+.skill-rating a { max-width: 100%; }
 .projects h2 { margin-top: 8px; }
 .project-actions { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 18px; }
 .projects ul { padding: 0; list-style: none; margin: 0; }

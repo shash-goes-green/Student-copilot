@@ -79,4 +79,10 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   await call("tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal(requests.at(-1).url, "/api/v1/tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal((await call("tasks/not-an-id")).status, 404);
+  for (const path of ["skills", "skills/fastapi/evidence", "skills/flask/evidence"]) {
+    await call(path + "?user_id=other", { headers: { cookie: "__Host-student=session" } });
+    assert.equal(requests.at(-1).url, "/api/v1/" + path);
+    assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");
+    assert.equal((await call(path, { method: "POST" })).status, 404);
+  }
 });

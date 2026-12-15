@@ -60,6 +60,7 @@ type Repo = {
   synced_at: string | null;
   saved_evidence?: (RouteEvidence & { id: string; path: string; sha: string })[];
   analysis: {
+    fork?: boolean | null;
     languages: Record<string, number>;
     sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
     skipped: number;
@@ -103,7 +104,9 @@ export function ProjectReport({ repo }: { repo: Repo }) {
   const recognized = report.sources.filter(source => source.technologies.length > 0);
   return <details className="report">
     <summary>Project technologies</summary>
-    <p>These findings describe the project. No personal skill ratings have been assigned.</p>
+    <p>{repo.analysis?.fork === true ? "Forks are excluded from skill ratings." :
+      repo.analysis?.fork !== false ? "Sync again to check whether this project qualifies for ratings." :
+      "Only saved routes linked to your account count toward your skill ratings."}</p>
     <h4>Saved skill evidence</h4>
     {repo.saved_evidence?.length ? <>
       <p>These routes are still present. Each link opens your original contribution, even if the file has changed.</p>
@@ -168,7 +171,79 @@ function failure(response: Response) {
   }
 }
 
+type Rating = {
+  slug: string;
+  name: string;
+  level: number;
+  confidence: string;
+  rationale: string;
+  evidence: { id: string; project: string; path: string; sha: string; line: number; url: string }[];
+};
+
+export function RatingList({ ratings }: { ratings: Rating[] }) {
+  if (!ratings.length) return <p>Sync a project to check for FastAPI or Flask routes linked to you.
+    Imports alone and forked repositories do not earn a rating.</p>;
+  return <>{ratings.map(rating => <article key={rating.slug} className="skill-rating">
+    <div className="row">
+      <h3>{rating.name}</h3>
+      <strong>Level {rating.level} of 3</strong>
+      <span>{rating.confidence} confidence</span>
+    </div>
+    <p>{rating.rationale}</p>
+    <details>
+      <summary>View supporting code ({rating.evidence.length})</summary>
+      <ul>{rating.evidence.map(item => <li key={item.id}>
+        <a href={item.url} target="_blank" rel="noreferrer">
+          {item.project} · {item.path} · line {item.line}
+        </a>{" "}<code>{item.sha.slice(0, 8)}</code>
+      </li>)}</ul>
+    </details>
+  </article>)}</>;
+}
+
+function SkillRatings() {
+  const [ratings, setRatings] = useState<Rating[] | null>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function read() {
+      try {
+        const result = await fetch("/api/v1/skills", { cache: "no-store", signal: controller.signal });
+        if (!result.ok) throw new Error();
+        const data = await result.json();
+        if (!controller.signal.aborted) setRatings(data);
+      } catch {
+        if (!controller.signal.aborted) setRatings(null);
+      }
+    }
+    read();
+    return () => controller.abort();
+  }, [attempt]);
+  return <section className="panel ratings" aria-labelledby="ratings-title">
+    <small>Developer skill passport</small>
+    <div className="row">
+      <h2 id="ratings-title">Skill ratings</h2>
+      <button className="quiet" disabled={ratings === undefined} onClick={() => {
+        setRatings(undefined);
+        setAttempt(n => n + 1);
+      }}>Refresh ratings</button>
+    </div>
+    {ratings === undefined ? <p role="status">Checking saved evidence…</p> :
+      ratings === null ? <p role="alert">Couldn’t load ratings. Refresh ratings or sign in again.</p> :
+      <RatingList ratings={ratings} />}
+    <details className="rating-guide">
+      <summary>How ratings work</summary>
+      <p>Level 1 requires linked implementation. Level 2 requires your tests for that work.
+        Level 3 requires tested work in two projects.</p>
+      <p>Confidence describes the supporting evidence. Linked implementation earns medium confidence.
+        High confidence requires independent review. Unclear authorship stays unscored.</p>
+      <p>Currently only route implementation is verified. Tests and reviews are still pending.</p>
+    </details>
+  </section>;
+}
+
 export default function Projects({ csrf }: { csrf: string }) {
+  const [revision, setRevision] = useState(0);
   const [view, setView] = useState<View>();
   const [page, setPage] = useState<Page>();
   const [cursor, setCursor] = useState(1);
@@ -211,6 +286,7 @@ export default function Projects({ csrf }: { csrf: string }) {
           return setMessage(problems[task.error_code] ?? "Sync failed. Try again when GitHub is available.");
         }
         if (task.state === "succeeded") {
+          setRevision(n => n + 1);
           const result = task.result[0];
           const summary = result.head_sha === result.previous_sha ? "Already up to date." :
             result.previous_sha ? result.added + " added, " + result.modified + " modified, " + result.removed + " removed." :
@@ -265,6 +341,7 @@ export default function Projects({ csrf }: { csrf: string }) {
         body: remove ? undefined : JSON.stringify({ name: repo.full_name.split("/")[1] }),
       });
       if (!response.ok) return setMessage(failure(response));
+      if (remove) setRevision(n => n + 1);
       if (view === "saved") {
         await load("saved", page.items.length === 1 && cursor > 1 ? cursor - 1 : cursor);
         return;
@@ -280,7 +357,9 @@ export default function Projects({ csrf }: { csrf: string }) {
     }
   }
 
-  return <section className="panel projects" aria-labelledby="projects-title">
+  return <>
+  <SkillRatings key={revision} />
+  <section className="panel projects" aria-labelledby="projects-title">
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
     <p>Sync a selected public project to identify technologies and check the latest changes.
@@ -325,5 +404,6 @@ export default function Projects({ csrf }: { csrf: string }) {
         <button className="quiet" disabled={busy || !page.next_cursor} onClick={() => load(view, page.next_cursor!)}>Next</button>
       </div>}
     </>}
-  </section>;
+  </section>
+  </>;
 }

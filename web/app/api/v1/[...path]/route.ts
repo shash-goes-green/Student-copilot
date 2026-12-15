@@ -5,6 +5,9 @@ const routes: Record<string, string[]> = {
   "auth/github/callback": ["GET"],
   me: ["GET", "PATCH"],
   repos: ["GET"],
+  skills: ["GET"],
+  "skills/fastapi/evidence": ["GET"],
+  "skills/flask/evidence": ["GET"],
   sync: ["POST"],
   logout: ["POST"],
 };

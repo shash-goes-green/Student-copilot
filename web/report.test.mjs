@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ProjectReport } from "./.next/report-test/projects.js";
+import { ProjectReport, RatingList } from "./.next/report-test/projects.js";
 
 const head = "a".repeat(40);
 const previous = "b".repeat(40);
@@ -36,7 +36,26 @@ test("file history points to the actual change and separates authorship from ski
   assert.ok(html.includes(`https://github.com/sample/demo/commit/${previous}`));
   assert.match(html, /GitHub lists you as the author/);
   assert.match(html, /another account/);
-  assert.match(html, /No personal skill ratings/);
+  assert.match(html, /Sync again to check/);
+});
+
+test("ratings explain the level, confidence and original citation", () => {
+  const url = `https://github.com/sample/demo/blob/${previous}/main.py#L7`;
+  const rating = { slug: "fastapi", name: "FastAPI", level: 1, confidence: "medium",
+    rationale: "GitHub links you to 1 FastAPI route.",
+    evidence: [{ id: "1", project: "sample/demo", path: "main.py", sha: previous, line: 7, url }] };
+  const html = renderToStaticMarkup(createElement(RatingList, { ratings: [rating] }));
+  assert.match(html, /Level 1 of 3/);
+  assert.match(html, /medium confidence/);
+  assert.ok(html.includes(rating.rationale));
+  assert.ok(html.includes(url));
+  assert.match(html, /main.py · line 7/);
+});
+
+test("unscored accounts explain how to qualify without showing a zero score", () => {
+  const html = renderToStaticMarkup(createElement(RatingList, { ratings: [] }));
+  assert.match(html, /Sync a project/);
+  assert.doesNotMatch(html, /Level|confidence/);
 });
 
 test("only student-linked commits show structural change counts", () => {

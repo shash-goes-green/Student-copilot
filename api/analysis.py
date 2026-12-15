@@ -128,6 +128,27 @@ def detect(filename, data):
     return None
 
 
+def compare_sources(previous, current, files):
+    """Compare observations per path. An unsampled file cannot prove removal."""
+    before = {s["path"]: set(s["technologies"]) for s in previous}
+    after = {s["path"]: set(s["technologies"]) for s in current}
+    changes = []
+    for path in sorted(before.keys() | after.keys()):
+        old = before.get(path, set())
+        new = after.get(path, set())
+        if new - old:
+            changes.append(dict(path=path, status="detected", technologies=sorted(new - old)))
+        if old - new:
+            if path not in files:
+                status = "path_removed"
+            elif path not in after:
+                status = "unchecked"
+            else:
+                status = "no_longer_detected"
+            changes.append(dict(path=path, status=status, technologies=sorted(old - new)))
+    return changes
+
+
 def analyze(user, root, files, entries, previous):
     sizes = {e["path"]: e.get("size") for e in entries if e.get("path") in files}
     languages = Counter()

@@ -69,21 +69,49 @@ class SyncTest(SignedInCase):
                                                      b"import flask"]) as read:
             self.run_job(fixture("a", {"requirements.txt": "1", "app.py": "2"}))
             first = saved()
+            self.assertNotIn("comparison", first)
             self.assertEqual([s["technologies"] for s in first["sources"]], [["FastAPI"], ["pandas"]])
             self.assertNotIn("raw_marker", str(first))
             self.run_job(fixture("b", {"requirements.txt": "1", "app.py": "3"}), "edit")
             self.assertEqual(read.call_count, 3)
             self.assertEqual(saved()["sources"][1]["technologies"], ["Flask"])
-            self.run_job(fixture("c", {"app.py": "3"}), "delete")
+            self.assertEqual(saved()["comparison"], {
+                "previous_sha": "a"*40,
+                "changes": [
+                    dict(path="app.py", status="detected", technologies=["Flask"]),
+                    dict(path="app.py", status="no_longer_detected", technologies=["pandas"]),
+                ],
+            })
+            task = self.run_job(fixture("c", {"app.py": "3"}), "delete")
+            self.assertNotIn("FastAPI", str(task))
             self.assertEqual(read.call_count, 3)
-            self.assertEqual(len(saved()["sources"]), 1)
-            self.assertNotIn("FastAPI", str(saved()))
+            latest = saved()
+            self.assertEqual(len(latest["sources"]), 1)
+            self.assertNotIn("FastAPI", str(latest["sources"]))
+            self.assertEqual(latest["comparison"], {
+                "previous_sha": "b"*40,
+                "changes": [dict(path="requirements.txt", status="path_removed", technologies=["FastAPI"])],
+            })
+            self.run_job(fixture("c", {"app.py": "3"})[:2], "unchanged")
+            self.assertEqual(saved(), latest)
         with patch("analysis.read_blob", side_effect=HTTPException(502)):
             self.assertEqual(self.run_job(fixture("d", {"app.py": "4"}), "fail")["state"], "queued")
             self.assertEqual(self.db.scalar(sa.select(Repository.head_sha)), "c"*40)
-            self.assertEqual(saved()["sources"][0]["technologies"], ["Flask"])
+            self.assertEqual(saved(), latest)
         self.client.delete("/api/v1/repos/" + self.repo["id"], headers=self.headers)
         self.assertIsNone(self.db.scalar(sa.select(Repository.analysis)))
+
+    def test_unreadable_file_is_not_a_removal(self):
+        with patch("analysis.read_blob", side_effect=[b"import flask", b"import", b"import flask"]):
+            for head in "abc":
+                replies = snapshot(head, {"main.py": head})
+                replies[2][0]["tree"][0]["size"] = 12
+                self.run_job(replies, head)
+                report = self.db.scalar(sa.select(Repository.analysis))
+                if head == "b":
+                    self.assertEqual(report["sources"], [])
+                    self.assertEqual(report["comparison"]["changes"][0]["status"], "unchecked")
+            self.assertEqual(report["comparison"]["changes"][0]["status"], "detected")
 
     def test_existing_index_gets_analyzed_even_if_revision_matches(self):
         self.db.execute(sa.update(Repository).values(head_sha="a"*40, file_index={"app.ts": "1"*40}))

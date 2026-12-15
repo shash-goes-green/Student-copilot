@@ -7,10 +7,22 @@ from unittest.mock import patch
 import httpx
 from fastapi import HTTPException
 
-from analysis import analyze, detect, read_blob, MAX_BYTES, SAMPLE
+from analysis import analyze, compare_sources, detect, read_blob, MAX_BYTES, SAMPLE
 
 
 class AnalysisTest(unittest.TestCase):
+    def test_sample_shift_does_not_imply_removal(self):
+        files = {f"{n}.py": str(n)*40 for n in range(SAMPLE+1)}
+        entries = [dict(path=p, size=12) for p in files]
+        with patch("analysis.read_blob", return_value=b"import flask"):
+            old = analyze(None, "", dict(list(files.items())[1:]), entries, {})
+            new = analyze(None, "", files, entries, old)
+        self.assertEqual(compare_sources(old["sources"], new["sources"], files), [
+            dict(path="0.py", status="detected", technologies=["Flask"]),
+            dict(path=f"{SAMPLE}.py", status="unchecked", technologies=["Flask"]),
+        ])
+        self.assertEqual(compare_sources(new["sources"], new["sources"], files), [])
+
     def test_dependencies(self):
         self.assertEqual(detect("requirements.txt", b"# flask\nFastAPI[all]>=1\n-r other.txt\ncelery[redis]"),
                          ["Celery", "FastAPI"])

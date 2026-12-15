@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from analysis import VERSION, analyze
+from analysis import VERSION, analyze, compare_sources
 from database import Repository, Task, User, get_session
 from identity import authenticated, limit
 from repositories import available, github
@@ -135,6 +135,11 @@ def inspect_repo(user, repo):
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
         report = analyze(user, root, files, tree["tree"], prior)
+        if prior and repo.head_sha and repo.head_sha != head:
+            report["comparison"] = dict(
+                previous_sha=repo.head_sha,
+                changes=compare_sources(prior["sources"], report["sources"], files),
+            )
     stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
                  files=len(files), added=len(files.keys() - old.keys()),
                  removed=len(old.keys() - files.keys()),

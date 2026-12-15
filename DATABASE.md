@@ -37,7 +37,7 @@ erDiagram
 |tasks|kind, key, state, attempts, due_at, error_code, selections JSON, result JSON, unique(user_id,kind,key)|
 |repos|github_id, full_name, head_sha, synced_at, file_index JSON mapping paths to blob identifiers, nullable analysis JSON with language counts and file findings, unique(user_id,github_id)|
 |skills|slug unique, category, aliases text[], related_ids uuid[]|
-|evidence|repo_id, skill_id, sha, path, lines, kind, author_id, excluded bool, fingerprint unique per owner|
+|evidence|Day 16 stores id, repo_id, skill slug, original sha, path, line, verified_blob and fingerprint with unique(repo_id, fingerprint). The owning selection determines the student.|
 |ratings|skill_id, level smallint 1–3, confidence, rationale, rule_version, unique(user_id,skill_id)|
 |jobs|title, employer, location, employment_type, experience, description, eligibility jsonb, deadline nullable, status, apply_type, embedding vector(384), revision|
 |sources|job_id, provider, external_key, url, last_seen, unique(provider,external_key) with owner-prefixed keys for imports|
@@ -49,4 +49,6 @@ erDiagram
 |applications|job_id, resume_id nullable, status, channel, deadline_override, unique(user_id,job_id)|
 |events|application_id, previous_status, status, note, request_key unique per owner|
 
-Compute rating support from active evidence by owner and skill. Index evidence(user_id,skill_id), jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence drops citations and invalidates affected claims in the same transaction. Archive closed shared jobs referenced by applications.
+Migration 0006_evidence deletes citations when the owning repository is deleted. The worker updates the file index and evidence in one transaction. A citation is visible only while verified_blob matches the indexed file at its path.
+
+Planned work includes skill IDs, exclusions and ratings from active evidence by owner and skill. Index jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.

@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0005_analysis and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0006_evidence and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -245,6 +245,24 @@ Sync a selected public project and open **Project technologies → Latest file c
 [The route detector](api/route_evidence.py) checks up to two sampled Python files whose latest change is linked to your account. It needs a recognized app or router constructed in the same file, a literal path, a new top-level handler name and a direct return with a value. It skips ambiguous names and can miss dynamic paths, cross-file setup, existing handler edits and returns inside nested blocks. It keeps up to eight findings per file. These belong to the latest change only and can disappear after another edit.
 
 Run `docker compose exec -T api python -m unittest test_contributions test_sync` and `docker compose exec -T web npm test` to test detection, report updates and line links.
+
+## Phase 3 · Day 16 · Keep evidence across edits
+
+Under **My selections**, sync a public project and expand **Project technologies → Saved skill evidence**. Suppose you added a Flask route on line 12. Later a teammate adds comments above it. **Latest file changes** can now show the teammate while the saved link still opens line 12 in your original commit.
+
+[The evidence table](api/migrations/versions/0006_evidence.py) holds that citation separately from the latest report. [The worker](api/evidence.py) identifies the route by a fingerprint computed from its file path, framework, decorator method and literal route pattern. The table stores no source text or literal route pattern.
+
+|What happens on sync|What you see|
+|---|---|
+|Same file or matching route after an edit|One citation with the original link|
+|Changed file outside the sample or unreadable|Citation hidden until the route can be checked|
+|Route absent from a parsed file or file removed from the index|Citation retired|
+|Sync fails|Last successful report and citations preserved|
+|Project disconnected|Associated citations deleted|
+
+The first sync can import findings still present in a Day 15 report. Earlier findings already overwritten by Day 15 cannot be recovered automatically. The detector treats a file rename or changed route pattern as a different route. Matching patterns do not establish who wrote the current handler body. Skill ratings are still pending.
+
+Run `docker compose exec -T api python -m unittest test_sync postgres_identity.PostgreSQLSyncTest` to exercise both database backends using synthetic repositories.
 
 ## Git in this workspace
 

@@ -101,6 +101,12 @@ Compare student-linked Python changes with the same file in the parent commit. S
 
 Added reviewable FastAPI and Flask route findings for student-linked changes, with direct links to the decorator line. Tests cover aliases, existing routes, import-only changes, account separation, refreshing older reports and repeat syncs. GitHub responses were simulated. Live repository verification, longer-term evidence history, disputes and skill ratings remain future work.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49622879544) passed for Day 15 commit 0b52cae on main.
+
+## Phase 3 · Day 16 · Persistent route evidence
+
+Keep original FastAPI and Flask citations across later changes. Recheck route identity when the file changes, hide unverified citations and remove those whose route or file disappears. Tests use simulated repositories and cover migration, backfill, duplicates, teammate edits, isolation, failed syncs and disconnects. Personal ratings and disputes remain future work.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

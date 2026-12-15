@@ -69,6 +69,10 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 16 · Saved evidence
+
+Repository summaries include `saved_evidence`, an array scoped to the signed-in student's selection. Each entry has a stable `id`, `skill`, `kind` (route), `path`, original commit `sha` and one-based `line`. Build links with this SHA even if the latest file author differs. Only entries verified against the last successful file index are returned. Unselected repositories return an empty list. The latest-change findings remain in `analysis.file_history`.
+
 ## Phase 3 · Day 15 · Route evidence
 
 Successful student-linked comparisons in `analysis.file_history[].change` include an `evidence` array. Each item contains a skill slug (`fastapi` or `flask`), kind `route` and the one-based decorator line. The list contains at most eight items per file. Use the enclosing history entry's commit SHA and path for the GitHub line link. No route URL, handler name or source text is saved in the evidence.

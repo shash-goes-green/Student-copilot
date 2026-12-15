@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from database import Repository
-from sync import process_next
+from sync import describe_change, process_next
 from test_identity import SignedInCase
 from test_repositories import SAMPLE
 
@@ -67,12 +67,18 @@ class SyncTest(SignedInCase):
         revisions = {"a": [source, keep, ignored], "b": [keep, ignored]}
         head = "a"
         trees = []
+        history = []
 
         def metadata(url, *, params, headers, **options):
             self.assertNotIn("Authorization", headers)
             tree_id = ("1" if head == "a" else "2") * 40
             if url == root:
                 data = SAMPLE
+            elif url == root + "/commits" and "path" in params:
+                self.assertEqual(params, {"sha": head*40, "path": "stats.py", "per_page": 1})
+                history.append(head)
+                data = [{"sha": "d"*40, "parents": [], "author": {"type": "User", "id": 42,
+                         "login": "private_marker"}, "commit": {"message": "private_marker"}}]
             elif url == root + "/commits":
                 self.assertEqual(params, {"per_page": 1})
                 data = [{"sha": head*40, "commit": {"tree": {"sha": tree_id}}}]
@@ -101,6 +107,9 @@ class SyncTest(SignedInCase):
             stream.return_value.__enter__.return_value = httpx.Response(
                 200, stream=httpx.ByteStream(body), request=httpx.Request("GET", url))
             first, baseline = sync_and_read("baseline")
+            self.assertEqual(baseline["file_history"], [
+                dict(path="stats.py", status="self", sha="d"*40)])
+            self.assertNotIn("private_marker", str(baseline))
             self.assertEqual(first["files"], 2)
             self.assertEqual(baseline["sources"], [
                 dict(path="stats.py", kind="import", technologies=["pandas"], sha=digest)])
@@ -110,6 +119,8 @@ class SyncTest(SignedInCase):
             head = "b"
             final, report = sync_and_read("deleted")
             self.assertEqual(trees, ["a", "b"])
+            self.assertEqual(history, ["a"])
+            self.assertEqual(report["file_history"], [])
             stream.assert_called_once()
             self.assertEqual(stream.call_args.args, ("GET", url))
             self.assertEqual(final["removed"], 1)
@@ -166,12 +177,40 @@ class SyncTest(SignedInCase):
             self.assertEqual(result["previous_sha"], "a"*40)
             self.assertEqual(result["modified"], 1)
 
+    def test_team_history_is_bounded_and_retries_without_reparsing(self):
+        files = {"requirements.txt": "1", "a.py": "2", "b.py": "3", "c.py": "4"}
+        replies = snapshot("a", files)
+        for entry in replies[2][0]["tree"]:
+            entry["size"] = 12
+        other = ([dict(sha="e"*40, parents=[], author=dict(type="User", id=77),
+                       committer=dict(type="User", id=42))], False)
+        with patch("analysis.read_blob", side_effect=[b"redis", b"import flask", b"import pandas",
+                                                       b"import django"]) as read:
+            self.run_job(replies + [other, HTTPException(429)])
+            report = self.db.scalar(sa.select(Repository.analysis))
+            self.assertEqual(report["file_history"], [
+                dict(path="a.py", sha="e"*40, status="other"),
+                dict(path="b.py", status="unavailable")])
+            self.run_job(replies[:2] + [([dict(sha="f"*40, parents=[], author=None)], False)], "retry")
+            updated = self.db.scalar(sa.select(Repository.analysis))
+            self.assertEqual(updated["file_history"][1]["status"], "unknown")
+            self.assertEqual(read.call_count, 4)
+            self.assertNotIn("comparison", updated)
+
+    def test_uncertain_commit_authorship(self):
+        change = dict(sha="e"*40, parents=[], author=dict(type="User", id=42))
+        for author in (None, {"type": "Bot", "id": 42}, {"type": "User", "id": "42"}):
+            self.assertEqual(describe_change([change | {"author": author}], 42)["status"], "unknown")
+        self.assertEqual(describe_change([change | {"parents": [{}, {}]}], 42)["status"], "merge")
+        for value in (None, [], [{"sha": "../invalid"}]):
+            self.assertEqual(describe_change(value, 42), {"status": "unavailable"})
+
     def test_report_is_incremental_and_removed_with_selection(self):
         def fixture(head, files):
             replies = snapshot(head, files)
             for entry in replies[2][0]["tree"]:
                 entry["size"] = 32
-            return replies
+            return replies + [([dict(sha=head*40, author=None, parents=[])], False)]
 
         def saved():
             return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
@@ -206,7 +245,7 @@ class SyncTest(SignedInCase):
             self.run_job(fixture("c", {"app.py": "3"})[:2], "unchanged")
             self.assertEqual(saved(), latest)
         with patch("analysis.read_blob", side_effect=HTTPException(502)):
-            self.assertEqual(self.run_job(fixture("d", {"app.py": "4"}), "fail")["state"], "queued")
+            self.assertEqual(self.run_job(fixture("d", {"app.py": "4"})[:3], "fail")["state"], "queued")
             self.assertEqual(self.db.scalar(sa.select(Repository.head_sha)), "c"*40)
             self.assertEqual(saved(), latest)
         self.client.delete("/api/v1/repos/" + self.repo["id"], headers=self.headers)
@@ -217,6 +256,8 @@ class SyncTest(SignedInCase):
             for head in "abc":
                 replies = snapshot(head, {"main.py": head})
                 replies[2][0]["tree"][0]["size"] = 12
+                if head != "b":
+                    replies.append(([], False))
                 self.run_job(replies, head)
                 report = self.db.scalar(sa.select(Repository.analysis))
                 if head == "b":

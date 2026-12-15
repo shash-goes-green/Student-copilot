@@ -111,6 +111,52 @@ def file_index(tree):
     return files
 
 
+HISTORY_LIMIT = 2
+
+
+def describe_change(commits, github_id):
+    """Keep only the commit reference and account relationship. Never infer ownership."""
+    if not isinstance(commits, list) or not commits or not isinstance(commits[0], dict):
+        return {"status": "unavailable"}
+    change = commits[0]
+    digest = change.get("sha")
+    if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{40}", digest):
+        return {"status": "unavailable"}
+    result = {"sha": digest, "status": "unknown"}
+    parents = change.get("parents")
+    author = change.get("author")
+    if isinstance(parents, list) and len(parents) > 1:
+        result["status"] = "merge"
+    elif (isinstance(parents, list) and isinstance(author, dict) and author.get("type") == "User"
+          and type(author.get("id")) is int and author["id"] > 0):
+        result["status"] = "self" if author["id"] == github_id else "other"
+    return result
+
+
+def file_history(user, root, head, report):
+    # A file can return to an earlier blob after edits. Cache history by revision only.
+    paths = [s["path"] for s in report["sources"] if s["kind"] == "import" and s["technologies"]]
+    cached = {row["path"]: row for row in report.get("file_history", [])}
+    history = []
+    blocked = False
+    for path in paths[:HISTORY_LIMIT]:
+        if path in cached and cached[path]["status"] != "unavailable":
+            history.append(cached[path])
+            continue
+        change = {"status": "unavailable"}
+        if not blocked:
+            try:
+                commits, _ = github(user, root + "/commits", sha=head, path=path, per_page=1)
+                change = describe_change(commits, user.github_id)
+            except HTTPException as exc:
+                if exc.status_code not in (429, 502):
+                    raise
+                # Optional history must not discard an otherwise complete project report.
+                blocked = True
+        history.append(dict(path=path, **change))
+    return history
+
+
 def inspect_repo(user, repo):
     root = "/repos/" + repo.full_name
     metadata, _ = github(user, root)
@@ -140,6 +186,7 @@ def inspect_repo(user, repo):
                 previous_sha=repo.head_sha,
                 changes=compare_sources(prior["sources"], report["sources"], files),
             )
+    report = {**report, "file_history": file_history(user, root, head, report)}
     stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
                  files=len(files), added=len(files.keys() - old.keys()),
                  removed=len(old.keys() - files.keys()),

@@ -16,10 +16,10 @@ from identity import authenticated, limit as throttle
 router = APIRouter(prefix="/api/v1/repos")
 
 
-def github(user, path, **params):
+def github(user, endpoint, **params):
     throttle(("repos", user.id), 30)
     try:
-        result = httpx.get("https://api.github.com" + path, params=params, timeout=8,
+        result = httpx.get("https://api.github.com" + endpoint, params=params, timeout=8,
                            headers={"Accept": "application/vnd.github+json",
                                     "User-Agent": "Student-Workspace",
                                     "X-GitHub-Api-Version": "2026-03-10"})
@@ -28,7 +28,7 @@ def github(user, path, **params):
             retry = result.headers.get("retry-after", "60")
             raise HTTPException(429, "GitHub request limit reached",
                                 headers={"Retry-After": retry if retry.isdigit() else "60"})
-        if result.status_code == 409 and path.endswith("/commits"):
+        if result.status_code == 409 and endpoint.endswith("/commits"):
             raise HTTPException(409, "Repository has no commits")
         if result.status_code in (301, 302, 403, 404):
             raise HTTPException(404, "Public repository or account unavailable")

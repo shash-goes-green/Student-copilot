@@ -30,6 +30,7 @@ p { margin: 8px 0 0; color: #4b615a; }
 .languages span { background: #e3efde; padding: 4px 10px; border-radius: 14px; }
 .finding { padding: 8px 0; border-top: 1px solid #d5ded5; }
 .finding div { font-size: .88rem; }
+.code-summary { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #52816b; background: white; }
 .pick { border-radius: 8px; background: #e3efde; padding: 10px 16px; }
 .pick:hover { background: #c8e7c0; }
 .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }

@@ -17,6 +17,36 @@ const authorLabels = {
   unavailable: "History unavailable · sync again to retry",
 };
 
+const codeLabels = {
+  logic_added: "More calls or control flow detected",
+  statements_changed: "Python statements changed",
+  removed: "Fewer statements, calls or control structures",
+  no_signal: "No structural change detected beyond imports or documentation",
+  no_baseline: "No matching file in the parent commit. This file may be new or renamed.",
+  unreadable: "The file versions could not both be parsed within the size limit.",
+  unavailable: "Comparison unavailable. Sync again to retry.",
+};
+
+type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
+  kind: "logic_added" | "statements_changed" | "removed" | "no_signal";
+  added: number;
+  removed: number;
+  calls_delta: number;
+  flow_delta: number;
+};
+
+function CodeSummary({ change }: { change?: CodeChange }) {
+  if (!change) return <p>Sync to compare this file with its previous version.</p>;
+  const signed = (value: number) => value > 0 ? "+" + value : String(value);
+  return <div className="code-summary">
+    <strong>{codeLabels[change.kind]}</strong>
+    {"added" in change && change.kind !== "no_signal" && <>
+      <div>Statements · {change.added} added · {change.removed} removed</div>
+      <div>Net change · Calls {signed(change.calls_delta)} · Control flow {signed(change.flow_delta)}</div>
+    </>}
+  </div>;
+}
+
 type Repo = {
   id: string | null;
   github_id: number;
@@ -28,7 +58,7 @@ type Repo = {
     languages: Record<string, number>;
     sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
     skipped: number;
-    file_history?: { path: string; status: keyof typeof authorLabels; sha?: string }[];
+    file_history?: { path: string; status: keyof typeof authorLabels; sha?: string; change?: CodeChange }[];
     comparison?: {
       previous_sha: string;
       changes: { path: string; status: keyof typeof changeLabels; technologies: string[] }[];
@@ -62,6 +92,7 @@ export function ProjectReport({ repo }: { repo: Repo }) {
         {report.file_history.map(entry => <div className="finding" key={entry.path}>
           <strong>{entry.path}</strong>
           <div>{authorLabels[entry.status]}</div>
+          {entry.status === "self" && <CodeSummary change={entry.change} />}
           {entry.sha && <a href={`https://github.com/${repo.full_name}/commit/${entry.sha}`}
             target="_blank" rel="noreferrer">View commit {entry.sha.slice(0, 8)}</a>}
         </div>)}
@@ -223,7 +254,8 @@ export default function Projects({ csrf }: { csrf: string }) {
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
     <p>Sync a selected public project to identify technologies and check the latest changes.
-      Each sync can read up to six small files and check GitHub authorship for up to two Python files.
+      Each sync can sample six small files and check the latest author of up to two Python files.
+      For commits linked to you, we also check the previous file version.
       We keep the findings and discard file contents.</p>
     <div className="project-actions">
       <button className="primary" disabled={busy} aria-pressed={view === "public"}

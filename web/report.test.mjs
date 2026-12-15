@@ -28,6 +28,24 @@ test("file history points to the actual change and separates authorship from ski
   assert.match(html, /No personal skill ratings/);
 });
 
+test("only student-linked commits show structural change counts", () => {
+  const change = { kind: "logic_added", added: 3, removed: 1, calls_delta: 2, flow_delta: -1 };
+  const row = { path: "app.py", status: "self", sha: head, change };
+  const html = render([], [row]);
+  assert.match(html, /3 added · 1 removed/);
+  assert.match(html, /Calls \+2 · Control flow -1/);
+  for (const status of ["other", "unknown", "merge"]) {
+    assert.doesNotMatch(render([], [{ ...row, status }]), /Statements ·/);
+  }
+});
+
+test("a missing parent path and a minor edit have distinct explanations", () => {
+  const summary = kind => render([], [{ path: "app.py", status: "self", sha: head, change: { kind } }]);
+  assert.match(summary("no_baseline"), /new or renamed/);
+  assert.match(summary("no_signal"), /No structural change/);
+  assert.match(summary("unavailable"), /Sync again to retry/);
+});
+
 test("distinguishes old reports, ineligible files and temporarily missing history", () => {
   assert.match(render(), /Sync this project to check file history/);
   assert.match(render([], []), /No sampled Python files/);

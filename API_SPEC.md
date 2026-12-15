@@ -69,6 +69,22 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 14 · Python change summary
+
+An entry with `status=self` in `analysis.file_history` can include `change`. Older reports populate it on the next sync. A successful comparison supplies a kind, statement counts `added` and `removed`, and signed differences `calls_delta` and `flow_delta`. These are file-level counts, independent of the technology labels.
+
+|Kind|Meaning|
+|---|---|
+|logic_added|The number of calls or control-flow constructs increased.|
+|statements_changed|At least one new statement form was counted without a net increase in calls or control flow.|
+|removed|Statements, calls or control flow decreased without added statements.|
+|no_signal|The comparison found no tracked structural difference.|
+|no_baseline|No eligible matching path exists in the parent index.|
+|unreadable|A version could not be parsed within the limits.|
+|unavailable|The comparison could not be verified. Sync again to retry.|
+
+The last three kinds omit counts. No source text, skill rating or authorship claim for a specific library is included.
+
 ## Phase 3 · Day 13 · File history
 
 On GET /repos?selected=true, `analysis.file_history` contains up to two entries for sampled Python files with recognized imports. Earlier reports may omit the field until synced. An empty list means no eligible sampled files. Each entry contains `path`, `status` and, when available, the file change commit `sha`. Use this SHA for the commit link. The repository head may refer to a later change elsewhere.

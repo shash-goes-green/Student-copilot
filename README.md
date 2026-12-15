@@ -208,6 +208,23 @@ Phase 2 identified libraries in a sample of files. Now you can inspect the lates
 
 Run `docker compose exec -T api python -m unittest test_sync` and `docker compose exec -T web npm test` to verify the worker and rendered reports with synthetic examples.
 
+## Phase 3 · Day 14 · Inspect a Python code change
+
+Day 13 linked a file to its latest author. Day 14 looks at the change itself. Sync under **My selections**, expand **Project technologies → Latest file changes** and look for a commit linked to your account. Use **View commit** to review the actual edit.
+
+For example, adding the following block introduces an `if` statement and a function call. The dashboard shows two added statements, one more call and one more control-flow construct.
+
+```python
+if ready:
+    fetch()
+```
+
+[The worker](api/sync.py) considers up to two sampled Python files with recognized imports. For a student-linked commit, it checks the same path in the parent commit, which is the revision immediately before that change. This can differ from the last revision you synced. It checks Git identifiers, rejects incomplete trees and limits each file version to 64 KiB. An initial commit starts with an empty file. A missing path in an existing parent could mean a rename, so the worker leaves that comparison unresolved.
+
+[The analyzer](api/contributions.py) uses Python's abstract syntax tree, a structured description of the code. It counts statements without executing the file. It ignores comments, formatting, imports, standalone constants and `pass`. Replacing one statement can count as one removal and one addition. Moving the same statements or changing their order can go undetected. A count measures neither correctness nor skill. The report saves counts and a category without saving source text.
+
+Run `docker compose exec -T api python -m unittest test_contributions test_sync` to repeat the simulated comparisons. Run `docker compose exec -T web npm test` for the dashboard checks.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

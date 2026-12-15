@@ -89,6 +89,12 @@ The [Day 12 walkthrough](README.md#phase-2--day-12--verify-the-sync-lifecycle) d
 
 Added commit links for up to two sampled Python files with recognized imports. Compare the GitHub author account with the signed-in student and label merge or uncertain results separately. Local tests simulated GitHub responses, including a teammate's work committed by the student and a temporary rate limit. Live file history remains unverified. Inspecting implementation changes and assigning skill ratings remain future steps.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49618560319) passed for Day 13 commit 2ff5a47 on main.
+
+## Phase 3 · Day 14 · Python contribution analysis
+
+Compare student-linked Python changes with the same file in the parent commit. Show statement counts and changes in calls and control flow alongside the commit link. Local tests used simulated GitHub responses to cover minor edits, missing paths and recovery after an incomplete tree. Live GitHub comparisons and mapping edits to individual skills remain unverified.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

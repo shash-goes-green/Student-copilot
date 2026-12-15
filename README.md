@@ -225,6 +225,27 @@ if ready:
 
 Run `docker compose exec -T api python -m unittest test_contributions test_sync` to repeat the simulated comparisons. Run `docker compose exec -T web npm test` for the dashboard checks.
 
+## Phase 3 · Day 15 · Review skill evidence from Python routes
+
+Day 14 counted changes in Python code. Day 15 looks for one specific contribution in those changes, a new FastAPI or Flask route. A route connects a request such as GET /status to the function that handles it.
+
+```python
+from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/status")
+def status():
+    return {"ready": True}
+```
+
+Suppose the first two lines already existed and your latest commit added the rest. The analyzer follows the import to the app object, finds the new handler and links to line 4, where the decorator registers the route. A commit that only imports FastAPI or edits the old handler's response produces no new route finding.
+
+Sync a selected public project and open **Project technologies → Latest file changes → Skill evidence for review**. The line link opens the exact file revision. Use **View commit** to check what changed. A result is a candidate for review. It does not establish correctness, authorship of every line or proficiency.
+
+[The route detector](api/route_evidence.py) checks up to two sampled Python files whose latest change is linked to your account. It needs a recognized app or router constructed in the same file, a literal path, a new top-level handler name and a direct return with a value. It skips ambiguous names and can miss dynamic paths, cross-file setup, existing handler edits and returns inside nested blocks. It keeps up to eight findings per file. These belong to the latest change only and can disappear after another edit.
+
+Run `docker compose exec -T api python -m unittest test_contributions test_sync` and `docker compose exec -T web npm test` to test detection, report updates and line links.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

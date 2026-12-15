@@ -69,6 +69,12 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 15 · Route evidence
+
+Successful student-linked comparisons in `analysis.file_history[].change` include an `evidence` array. Each item contains a skill slug (`fastapi` or `flask`), kind `route` and the one-based decorator line. The list contains at most eight items per file. Use the enclosing history entry's commit SHA and path for the GitHub line link. No route URL, handler name or source text is saved in the evidence.
+
+An empty array means no supported new route was detected. An older successful comparison without this field is refreshed on sync. Unavailable comparisons have no evidence array. Findings are limited to the current report and carry no personal rating.
+
 ## Phase 3 · Day 14 · Python change summary
 
 An entry with `status=self` in `analysis.file_history` can include `change`. Older reports populate it on the next sync. A successful comparison supplies a kind, statement counts `added` and `removed`, and signed differences `calls_delta` and `flow_delta`. These are file-level counts, independent of the technology labels.

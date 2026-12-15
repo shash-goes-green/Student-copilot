@@ -95,6 +95,12 @@ Added commit links for up to two sampled Python files with recognized imports. C
 
 Compare student-linked Python changes with the same file in the parent commit. Show statement counts and changes in calls and control flow alongside the commit link. Local tests used simulated GitHub responses to cover minor edits, missing paths and recovery after an incomplete tree. Live GitHub comparisons and mapping edits to individual skills remain unverified.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49621194584) passed for Day 14 commit 4414087 on main.
+
+## Phase 3 · Day 15 · Skill-specific evidence
+
+Added reviewable FastAPI and Flask route findings for student-linked changes, with direct links to the decorator line. Tests cover aliases, existing routes, import-only changes, account separation, refreshing older reports and repeat syncs. GitHub responses were simulated. Live repository verification, longer-term evidence history, disputes and skill ratings remain future work.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

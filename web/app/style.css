@@ -31,6 +31,8 @@ p { margin: 8px 0 0; color: #4b615a; }
 .finding { padding: 8px 0; border-top: 1px solid #d5ded5; }
 .finding div { font-size: .88rem; }
 .code-summary { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #52816b; background: white; }
+.route-evidence { margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: #e3efde; }
+.route-evidence div { margin-top: 4px; overflow-wrap: anywhere; }
 .pick { border-radius: 8px; background: #e3efde; padding: 10px 16px; }
 .pick:hover { background: #c8e7c0; }
 .fields, dl { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }

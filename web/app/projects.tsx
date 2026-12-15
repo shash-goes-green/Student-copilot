@@ -27,12 +27,16 @@ const codeLabels = {
   unavailable: "Comparison unavailable. Sync again to retry.",
 };
 
+const skillNames = { fastapi: "FastAPI", flask: "Flask" };
+type RouteEvidence = { skill: keyof typeof skillNames; kind: "route"; line: number };
+
 type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
   kind: "logic_added" | "statements_changed" | "removed" | "no_signal";
   added: number;
   removed: number;
   calls_delta: number;
   flow_delta: number;
+  evidence?: RouteEvidence[];
 };
 
 function CodeSummary({ change }: { change?: CodeChange }) {
@@ -68,10 +72,25 @@ type Repo = {
 type Page = { items: Repo[]; next_cursor: number | null };
 type View = "public" | "saved";
 
-function fileLink(name: string, revision: string, path: string) {
+function fileLink(name: string, revision: string, path: string, line?: number) {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return <a href={`https://github.com/${name}/blob/${revision}/${encoded}`}
-    target="_blank" rel="noreferrer">{path}</a>;
+  const anchor = line ? "#L" + line : "";
+  return <a href={`https://github.com/${name}/blob/${revision}/${encoded}${anchor}`}
+    target="_blank" rel="noreferrer">{line ? path + " · line " + line : path}</a>;
+}
+
+function RouteFindings({ name, path, revision, change }: {
+  name: string; path: string; revision: string; change: CodeChange;
+}) {
+  if (!("added" in change)) return null;
+  if (!change.evidence) return <p>Sync to check for new FastAPI and Flask routes.</p>;
+  if (!change.evidence.length) return <p>No new FastAPI or Flask routes detected in this change.</p>;
+  return <div className="route-evidence">
+    <strong>Skill evidence for review</strong>
+    {change.evidence.map(item => <div key={item.line}>
+      New {skillNames[item.skill]} route · {fileLink(name, revision, path, item.line)}
+    </div>)}
+  </div>;
 }
 
 export function ProjectReport({ repo }: { repo: Repo }) {
@@ -93,6 +112,8 @@ export function ProjectReport({ repo }: { repo: Repo }) {
           <strong>{entry.path}</strong>
           <div>{authorLabels[entry.status]}</div>
           {entry.status === "self" && <CodeSummary change={entry.change} />}
+          {entry.status === "self" && entry.sha && entry.change &&
+            <RouteFindings name={repo.full_name} path={entry.path} revision={entry.sha} change={entry.change} />}
           {entry.sha && <a href={`https://github.com/${repo.full_name}/commit/${entry.sha}`}
             target="_blank" rel="noreferrer">View commit {entry.sha.slice(0, 8)}</a>}
         </div>)}

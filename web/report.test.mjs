@@ -39,6 +39,25 @@ test("only student-linked commits show structural change counts", () => {
   }
 });
 
+test("route links use the file commit and exact line, only for the student's changes", () => {
+  const evidence = [{ skill: "fastapi", kind: "route", line: 17 }, { skill: "flask", kind: "route", line: 29 }];
+  const change = { kind: "logic_added", added: 4, removed: 0, calls_delta: 2, flow_delta: 0, evidence };
+  const row = { path: "api/user #1.py", status: "self", sha: previous, change };
+  const html = render([], [row]);
+  assert.match(html, /New FastAPI route/);
+  assert.match(html, /New Flask route/);
+  for (const line of [17, 29]) {
+    assert.ok(html.includes(`/blob/${previous}/api/user%20%231.py#L${line}`));
+  }
+  for (const status of ["other", "merge", "unknown"]) {
+    assert.doesNotMatch(render([], [{ ...row, status }]), /Skill evidence|#L17/);
+  }
+  change.evidence = [];
+  assert.match(render([], [row]), /No new FastAPI or Flask routes/);
+  delete change.evidence;
+  assert.match(render([], [row]), /Sync to check for new/);
+});
+
 test("a missing parent path and a minor edit have distinct explanations", () => {
   const summary = kind => render([], [{ path: "app.py", status: "self", sha: head, change: { kind } }]);
   assert.match(summary("no_baseline"), /new or renamed/);

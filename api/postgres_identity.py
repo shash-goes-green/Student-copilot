@@ -15,10 +15,13 @@ class TemporaryTables:
         self.addCleanup(engine.dispose)
         connection = self.enterContext(engine.connect())
         connection.begin()
-        for name in ("users", "sessions", "repos", "user_target_roles", "tasks"):
+        for name in ("users", "sessions", "repos", "user_target_roles", "tasks", "evidence"):
             connection.exec_driver_sql(
                 f"CREATE TEMP TABLE {name} (LIKE public.{name} INCLUDING ALL) ON COMMIT DROP"
             )
+        # LIKE does not copy foreign keys. Bind both ends to temporary tables.
+        connection.exec_driver_sql("ALTER TABLE pg_temp.evidence ADD FOREIGN KEY (repo_id) "
+                                   "REFERENCES pg_temp.repos(id) ON DELETE CASCADE")
         self.db = Session(connection, join_transaction_mode="create_savepoint")
 
 

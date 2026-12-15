@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 
 import sqlalchemy as sa
-from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.orm import DeclarativeBase, Session, relationship
 
 
 class Base(DeclarativeBase):
@@ -59,6 +59,23 @@ class Repository(Base):
     synced_at = sa.Column(sa.DateTime(timezone=True))
     file_index = sa.Column(sa.JSON)
     analysis = sa.Column(sa.JSON)
+    evidence = relationship("Evidence", lazy="selectin", order_by="Evidence.id")
+
+
+class Evidence(Base):
+    __tablename__ = "evidence"
+    __table_args__ = (
+        sa.UniqueConstraint("repo_id", "fingerprint", name="uq_evidence_route"),
+        sa.CheckConstraint("line > 0", name="ck_evidence_line"),
+    )
+    id = sa.Column(sa.Uuid, primary_key=True)
+    repo_id = sa.Column(sa.Uuid, sa.ForeignKey("repos.id", ondelete="CASCADE"), nullable=False)
+    fingerprint = sa.Column(sa.String(64), nullable=False)
+    skill = sa.Column(sa.Text, nullable=False)
+    path = sa.Column(sa.Text, nullable=False)
+    sha = sa.Column(sa.String(40), nullable=False)
+    line = sa.Column(sa.Integer, nullable=False)
+    verified_blob = sa.Column(sa.String(40), nullable=False)
 
 
 class Task(Base):
@@ -113,6 +130,7 @@ def ready():
                AND to_regclass('public.roles') IS NOT NULL
                AND to_regclass('public.user_target_roles') IS NOT NULL
                AND to_regclass('public.tasks') IS NOT NULL
+               AND to_regclass('public.evidence') IS NOT NULL
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='repos' AND column_name='analysis')
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')

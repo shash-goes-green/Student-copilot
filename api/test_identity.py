@@ -30,6 +30,7 @@ class SignedInCase(unittest.TestCase):
         self.addCleanup(engine.dispose)
         config = Config(str(Path(__file__).with_name("alembic.ini")))
         with engine.begin() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
             config.attributes["connection"] = conn
             command.upgrade(config, "head")
         self.db = Session(engine)

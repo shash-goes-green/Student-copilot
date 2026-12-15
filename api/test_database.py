@@ -9,7 +9,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
-from database import User, LoginSession, Repository, TargetRole, Role
+from database import Evidence, User, LoginSession, Repository, TargetRole, Role
 from main import app
 
 
@@ -48,17 +48,25 @@ class StorageTest(unittest.TestCase):
                          token_hash="sample", expires_at=datetime.now(timezone.utc)))
             self.assertEqual(conn.scalar(sa.select(User.login)), "demo")
             repo = dict(user_id=uid, github_id=9, full_name="demo/sample")
-            conn.execute(sa.insert(Repository).values(id=uuid4(), **repo))
+            rid = uuid4()
+            conn.execute(sa.insert(Repository).values(id=rid, **repo))
+            item = dict(repo_id=rid, fingerprint="1"*64, skill="fastapi", path="app.py",
+                        sha="a"*40, line=3, verified_blob="b"*40)
+            conn.execute(sa.insert(Evidence).values(id=uuid4(), **item))
+            with self.assertRaises(sa.exc.IntegrityError):
+                conn.execute(sa.insert(Evidence).values(id=uuid4(), **item))
             with self.assertRaises(sa.exc.IntegrityError):
                 conn.execute(sa.insert(Repository).values(id=uuid4(), **repo))
             conn.execute(sa.delete(User))
             self.assertIsNone(conn.scalar(sa.select(Repository.id)))
+            self.assertIsNone(conn.scalar(sa.select(Evidence.id)))
             self.assertIsNone(conn.scalar(sa.select(LoginSession.id)))
             command.downgrade(config, "base")
             self.assertFalse(sa.inspect(conn).has_table("users"))
             self.assertFalse(sa.inspect(conn).has_table("sessions"))
             self.assertFalse(sa.inspect(conn).has_table("repos"))
             self.assertFalse(sa.inspect(conn).has_table("tasks"))
+            self.assertFalse(sa.inspect(conn).has_table("evidence"))
             command.upgrade(config, "head")
             self.assertTrue(sa.inspect(conn).has_table("tasks"))
             self.assertIn("file_index", [c["name"] for c in sa.inspect(conn).get_columns("repos")])

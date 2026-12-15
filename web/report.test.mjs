@@ -6,16 +6,35 @@ import { ProjectReport } from "./.next/report-test/projects.js";
 
 const head = "a".repeat(40);
 const previous = "b".repeat(40);
-function render(changes) {
+function render(changes, history) {
   const repo = {
     full_name: "sample/demo", head_sha: head,
     analysis: {
-      languages: {}, sources: [], skipped: 0,
+      languages: {}, sources: [], skipped: 0, file_history: history,
       comparison: changes && { previous_sha: previous, changes },
     },
   };
   return renderToStaticMarkup(createElement(ProjectReport, { repo }));
 }
+
+test("file history points to the actual change and separates authorship from skills", () => {
+  const html = render([], [
+    { path: "api/main.py", status: "self", sha: previous },
+    { path: "other.py", status: "other", sha: head },
+  ]);
+  assert.ok(html.includes(`https://github.com/sample/demo/commit/${previous}`));
+  assert.match(html, /GitHub lists you as the author/);
+  assert.match(html, /another account/);
+  assert.match(html, /No personal skill ratings/);
+});
+
+test("distinguishes old reports, ineligible files and temporarily missing history", () => {
+  assert.match(render(), /Sync this project to check file history/);
+  assert.match(render([], []), /No sampled Python files/);
+  const html = render([], [{ path: "app.py", status: "unavailable" }]);
+  assert.match(html, /sync again to retry/);
+  assert.doesNotMatch(html, /View commit/);
+});
 
 test("distinguishes a baseline from two revisions with matching findings", () => {
   assert.match(render(), /Sync after the next commit/);

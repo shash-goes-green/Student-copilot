@@ -9,6 +9,14 @@ const changeLabels = {
   unchecked: "File skipped or unreadable",
 };
 
+const authorLabels = {
+  self: "GitHub lists you as the author",
+  other: "GitHub lists another account as the author",
+  merge: "Merge commit · individual authorship unclear",
+  unknown: "No confirmed individual author",
+  unavailable: "History unavailable · sync again to retry",
+};
+
 type Repo = {
   id: string | null;
   github_id: number;
@@ -20,6 +28,7 @@ type Repo = {
     languages: Record<string, number>;
     sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
     skipped: number;
+    file_history?: { path: string; status: keyof typeof authorLabels; sha?: string }[];
     comparison?: {
       previous_sha: string;
       changes: { path: string; status: keyof typeof changeLabels; technologies: string[] }[];
@@ -44,7 +53,19 @@ export function ProjectReport({ repo }: { repo: Repo }) {
   const recognized = report.sources.filter(source => source.technologies.length > 0);
   return <details className="report">
     <summary>Project technologies</summary>
-    <p>These findings describe the project. Individual contributions haven’t been assessed.</p>
+    <p>These findings describe the project. No personal skill ratings have been assigned.</p>
+    <h4>Latest file changes</h4>
+    {!report.file_history ? <p>Sync this project to check file history.</p> :
+      report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
+        <p>We check up to two Python files with recognized imports. The latest author may have
+          changed just one line. Open the commit to see what changed.</p>
+        {report.file_history.map(entry => <div className="finding" key={entry.path}>
+          <strong>{entry.path}</strong>
+          <div>{authorLabels[entry.status]}</div>
+          {entry.sha && <a href={`https://github.com/${repo.full_name}/commit/${entry.sha}`}
+            target="_blank" rel="noreferrer">View commit {entry.sha.slice(0, 8)}</a>}
+        </div>)}
+      </>}
     <h4>Changes in dependencies and imports</h4>
     {!comparison ? <p>Sync after the next commit to compare findings.</p> : <>
       <p>Comparing <code>{comparison.previous_sha.slice(0, 8)}</code> with <code>{head.slice(0, 8)}</code></p>
@@ -201,7 +222,9 @@ export default function Projects({ csrf }: { csrf: string }) {
   return <section className="panel projects" aria-labelledby="projects-title">
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
-    <p>Sync a selected public project to check file changes and identify technologies. Each sync can read up to six small dependency files or Python files. We keep the findings and discard file contents.</p>
+    <p>Sync a selected public project to identify technologies and check the latest changes.
+      Each sync can read up to six small files and check GitHub authorship for up to two Python files.
+      We keep the findings and discard file contents.</p>
     <div className="project-actions">
       <button className="primary" disabled={busy} aria-pressed={view === "public"}
         onClick={() => load("public")}>Browse public repositories</button>

@@ -5,6 +5,7 @@ import database
 import test_identity
 import test_repositories
 import test_sync
+import test_ratings
 
 
 class TemporaryTables:
@@ -34,4 +35,8 @@ class PostgreSQLRepositoryTest(TemporaryTables, test_repositories.RepositoryTest
 
 
 class PostgreSQLSyncTest(TemporaryTables, test_sync.SyncTest):
+    pass
+
+
+class PostgreSQLRatingTest(TemporaryTables, test_ratings.RatingTest):
     pass

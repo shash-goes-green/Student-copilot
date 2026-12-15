@@ -234,7 +234,8 @@ def inspect_repo(user, repo):
                 previous_sha=repo.head_sha,
                 changes=compare_sources(prior["sources"], report["sources"], files),
             )
-    report = {**report, "file_history": file_history(user, root, head, report, bodies)}
+    report = {**report, "fork": metadata.get("fork") if type(metadata.get("fork")) is bool else None,
+              "file_history": file_history(user, root, head, report, bodies)}
     # Day 15 reports already contain citations but lack stable route fingerprints.
     # Fetch an eligible cached blob once if its citation has never been stored.
     stored = {(row.path, row.sha, row.line) for row in repo.evidence}

@@ -224,6 +224,8 @@ class SyncTest(SignedInCase):
         code = base + b"@app.get('/private_marker')\ndef home():\n    return 1"
         first = self.sync_route("a", code)
         self.assertEqual(len(first), 1)
+        rating, = self.client.get("/api/v1/skills").json()
+        self.assertEqual((rating["slug"], rating["evidence"][0]["id"]), ("flask", first[0]["id"]))
         self.assertEqual(first[0]["line"], 3)
         self.assertEqual(first[0]["sha"], "a"*40)
         self.assertNotIn("private_marker", str(first))
@@ -234,9 +236,12 @@ class SyncTest(SignedInCase):
         self.assertEqual(failed["state"], "failed")
         self.assertEqual(self.saved_routes(), first)
         self.assertEqual(self.sync_route("d", b"import", 77), [])
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
         self.assertIsNotNone(self.db.scalar(sa.select(Evidence.id)))
         self.assertEqual(self.sync_route("e", b"# checked\n" + code, 77), first)
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [rating])
         self.assertEqual(self.sync_route("f", base, 77), [])
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
         self.assertIsNone(self.db.scalar(sa.select(Evidence.id)))
 
     def test_citations_are_private_and_deleted_with_file_or_selection(self):

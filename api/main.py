@@ -8,11 +8,13 @@ from sqlalchemy.exc import SQLAlchemyError
 import database
 from identity import router
 from repositories import router as repositories
+from ratings import router as ratings
 from sync import router as sync_router
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
 app.include_router(repositories)
+app.include_router(ratings)
 app.include_router(sync_router)
 
 

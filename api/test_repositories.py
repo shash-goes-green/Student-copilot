@@ -5,7 +5,7 @@ import httpx
 from test_identity import SignedInCase
 
 URL = "/api/v1/repos"
-SAMPLE = {"id": 15, "full_name": "student/demo", "owner": {"id": 42}, "private": False}
+SAMPLE = {"id": 15, "full_name": "student/demo", "owner": {"id": 42}, "private": False, "fork": False}
 
 
 class RepositoryTest(SignedInCase):

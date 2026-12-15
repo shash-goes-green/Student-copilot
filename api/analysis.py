@@ -48,9 +48,9 @@ def eligible(path):
             and not parts[-1].endswith((".min.js", ".generated.ts", "_pb2.py", ".d.ts", ".gen.py")))
 
 
-def read_blob(user, root, digest, size):
+def read_blob(user, root, digest, size=None):
     """Stream only a pinned Git blob. No redirects or repository-supplied URLs."""
-    # A batch can read six files per project in addition to its metadata.
+    # Cached reports may lack a byte count. The Git hash still binds size and content.
     limit(("blobs", user.id), 5 * SAMPLE)
     headers = {"Accept": "application/vnd.github.raw+json", "User-Agent": "Student-Workspace",
                "X-GitHub-Api-Version": "2026-03-10", "Accept-Encoding": "identity"}
@@ -67,13 +67,13 @@ def read_blob(user, root, digest, size):
             response.raise_for_status()
             data = bytearray()
             for chunk in response.iter_raw(chunk_size=8192):
-                if len(data) + len(chunk) > size:
+                if len(data) + len(chunk) > (MAX_BYTES if size is None else min(size, MAX_BYTES)):
                     raise HTTPException(502, "Unexpected file size")
                 data.extend(chunk)
     except httpx.HTTPError:
         raise HTTPException(502, "GitHub read failed") from None
-    actual = hashlib.sha1(f"blob {size}\0".encode() + data, usedforsecurity=False).hexdigest()
-    if len(data) != size or actual != digest:
+    actual = hashlib.sha1(f"blob {len(data)}\0".encode() + data, usedforsecurity=False).hexdigest()
+    if (size is not None and len(data) != size) or actual != digest:
         raise HTTPException(502, "Invalid file revision")
     return bytes(data)
 
@@ -149,7 +149,7 @@ def compare_sources(previous, current, files):
     return changes
 
 
-def analyze(user, root, files, entries, previous):
+def analyze(user, root, files, entries, previous, *, current_bodies=None):
     sizes = {e["path"]: e.get("size") for e in entries if e.get("path") in files}
     languages = Counter()
     candidates = []
@@ -176,7 +176,10 @@ def analyze(user, root, files, entries, previous):
         if cache.get(path, {}).get("sha") == digest:
             sources.append(cache[path])
             continue
-        labels = detect(name, read_blob(user, root, digest, size))
+        body = read_blob(user, root, digest, size)
+        labels = detect(name, body)
+        if current_bodies is not None and labels and name.endswith(".py"):
+            current_bodies[path] = body
         if labels is not None:
             sources.append(dict(path=path, sha=digest, technologies=labels,
                                 kind="dependency" if name in MANIFESTS else "import"))

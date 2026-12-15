@@ -108,7 +108,8 @@ class SyncTest(SignedInCase):
                 200, stream=httpx.ByteStream(body), request=httpx.Request("GET", url))
             first, baseline = sync_and_read("baseline")
             self.assertEqual(baseline["file_history"], [
-                dict(path="stats.py", status="self", sha="d"*40)])
+                dict(path="stats.py", status="self", sha="d"*40, change=dict(
+                    kind="no_signal", added=0, removed=0, calls_delta=0, flow_delta=0))])
             self.assertNotIn("private_marker", str(baseline))
             self.assertEqual(first["files"], 2)
             self.assertEqual(baseline["sources"], [
@@ -176,6 +177,43 @@ class SyncTest(SignedInCase):
         for result in recovered["result"]:
             self.assertEqual(result["previous_sha"], "a"*40)
             self.assertEqual(result["modified"], 1)
+
+    def test_compare_only_verified_parent_and_retry_on_same_head(self):
+        replies = snapshot("a", {"main.py": "1"})
+        current = b"import flask\nif ready:\n    flask.jsonify('discard_me')"
+        replies[2][0]["tree"][0]["size"] = len(current)
+        history = ([dict(sha="e"*40, parents=[dict(sha="b"*40)],
+                         author=dict(type="User", id=42))], False)
+        parent = (dict(sha="b"*40, tree=dict(sha="c"*40)), False)
+        old = b"import flask"
+        tree = dict(sha="c"*40, truncated=False, tree=[
+            dict(type="blob", path="main.py", sha="2"*40, size=len(old))])
+        with patch("analysis.read_blob", return_value=current), patch("sync.read_blob") as read:
+            self.run_job(replies + [history, parent, (tree | {"truncated": True}, False)])
+            saved = self.db.scalar(sa.select(Repository.analysis))
+            self.assertEqual(saved["file_history"][0]["change"], {"kind": "unavailable"})
+            read.assert_not_called()
+            read.side_effect = [old, current]
+            self.run_job(replies[:2] + [history, parent, (tree, False)], "retry")
+            self.assertEqual([call.args[2] for call in read.call_args_list], ["2"*40, "1"*40])
+            self.run_job(replies[:2], "repeat")
+            report = self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
+            self.assertNotIn("discard_me", str(report))
+            self.assertEqual(report["file_history"][0]["change"], dict(
+                kind="logic_added", added=2, removed=0, calls_delta=1, flow_delta=1))
+
+    def test_missing_parent_path_is_not_a_new_implementation(self):
+        replies = snapshot("a", {"new.py": "1"})
+        replies[2][0]["tree"][0]["size"] = 12
+        replies.extend([
+            ([dict(sha="a"*40, parents=[dict(sha="b"*40)], author=dict(type="User", id=42))], False),
+            (dict(sha="b"*40, tree=dict(sha="c"*40)), False),
+            (dict(sha="c"*40, truncated=False, tree=[
+                dict(type="blob", path="old.py", sha="1"*40, size=12)]), False)])
+        with patch("analysis.read_blob", return_value=b"import flask"):
+            self.run_job(replies)
+        report = self.db.scalar(sa.select(Repository.analysis))
+        self.assertEqual(report["file_history"][0]["change"], {"kind": "no_baseline"})
 
     def test_team_history_is_bounded_and_retries_without_reparsing(self):
         files = {"requirements.txt": "1", "a.py": "2", "b.py": "3", "c.py": "4"}

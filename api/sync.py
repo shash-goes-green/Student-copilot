@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from analysis import VERSION, analyze, compare_sources
+from analysis import MAX_BYTES, VERSION, analyze, compare_sources, read_blob
+from contributions import compare_python
 from database import Repository, Task, User, get_session
 from identity import authenticated, limit
 from repositories import available, github
@@ -133,21 +134,62 @@ def describe_change(commits, github_id):
     return result
 
 
-def file_history(user, root, head, report):
+def inspect_change(user, root, parents, source, bodies):
+    """Only compare the same eligible path against its actual single parent."""
+    path = source["path"]
+    before = b""
+    if parents:
+        if not isinstance(parents[0], dict):
+            raise SyncFailure("invalid_response")
+        parent = sha(parents[0].get("sha"))
+        metadata, _ = github(user, root + "/git/commits/" + parent)
+        if not isinstance(metadata, dict) or metadata.get("sha") != parent or not isinstance(metadata.get("tree"), dict):
+            raise SyncFailure("invalid_response")
+        tree_id = sha(metadata["tree"].get("sha"))
+        tree, _ = github(user, root + "/git/trees/" + tree_id, recursive="1")
+        index = file_index(tree)
+        if tree.get("sha") != tree_id:
+            raise SyncFailure("invalid_response")
+        if path not in index:
+            # A rename and a genuinely new file are indistinguishable here.
+            return {"kind": "no_baseline"}
+        entry = next(e for e in tree["tree"] if e.get("path") == path)
+        size = entry.get("size")
+        if type(size) is not int or not 0 <= size <= MAX_BYTES:
+            return {"kind": "unreadable"}
+        before = read_blob(user, root, index[path], size)
+    after = bodies.get(path)
+    if after is None:
+        after = read_blob(user, root, source["sha"])
+    return compare_python(before, after)
+
+
+def file_history(user, root, head, report, bodies):
     # A file can return to an earlier blob after edits. Cache history by revision only.
-    paths = [s["path"] for s in report["sources"] if s["kind"] == "import" and s["technologies"]]
+    sources = [s for s in report["sources"] if s["kind"] == "import" and s["technologies"]]
     cached = {row["path"]: row for row in report.get("file_history", [])}
     history = []
     blocked = False
-    for path in paths[:HISTORY_LIMIT]:
-        if path in cached and cached[path]["status"] != "unavailable":
-            history.append(cached[path])
+    for source in sources[:HISTORY_LIMIT]:
+        path = source["path"]
+        prior = cached.get(path, {})
+        retry = prior.get("status") == "self" and prior.get("change", {}).get("kind") in (None, "unavailable")
+        if prior and prior["status"] != "unavailable" and not retry:
+            history.append(prior)
             continue
-        change = {"status": "unavailable"}
+        change = dict(prior) if prior else {"status": "unavailable"}
         if not blocked:
             try:
                 commits, _ = github(user, root + "/commits", sha=head, path=path, per_page=1)
                 change = describe_change(commits, user.github_id)
+                if change["status"] == "self":
+                    try:
+                        change["change"] = inspect_change(user, root, commits[0]["parents"], source, bodies)
+                    except SyncFailure:
+                        change["change"] = {"kind": "unavailable"}
+                    except HTTPException as exc:
+                        change["change"] = {"kind": "unavailable"}
+                        blocked = exc.status_code == 429
             except HTTPException as exc:
                 if exc.status_code not in (429, 502):
                     raise
@@ -172,6 +214,7 @@ def inspect_repo(user, repo):
         raise SyncFailure("invalid_response") from None
     old = repo.file_index or {}
     prior = repo.analysis if repo.analysis and repo.analysis.get("version") == VERSION else {}
+    bodies = {}
     if head == repo.head_sha and repo.file_index is not None and prior:
         files = old
         report = prior
@@ -180,13 +223,13 @@ def inspect_repo(user, repo):
         files = file_index(tree)
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
-        report = analyze(user, root, files, tree["tree"], prior)
+        report = analyze(user, root, files, tree["tree"], prior, current_bodies=bodies)
         if prior and repo.head_sha and repo.head_sha != head:
             report["comparison"] = dict(
                 previous_sha=repo.head_sha,
                 changes=compare_sources(prior["sources"], report["sources"], files),
             )
-    report = {**report, "file_history": file_history(user, root, head, report)}
+    report = {**report, "file_history": file_history(user, root, head, report, bodies)}
     stats = dict(github_id=repo.github_id, head_sha=head, previous_sha=repo.head_sha,
                  files=len(files), added=len(files.keys() - old.keys()),
                  removed=len(old.keys() - files.keys()),

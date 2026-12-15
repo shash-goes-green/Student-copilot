@@ -1,4 +1,5 @@
 """Exercise repository sync without external GitHub requests."""
+import hashlib
 from unittest.mock import patch
 
 import httpx
@@ -54,6 +55,116 @@ class SyncTest(SignedInCase):
         self.assertEqual(self.db.scalar(sa.select(Repository.file_index)),
                          {"app.py": "3"*40, "new.py": "4"*40})
         self.assertFalse(process_next(self.db))
+
+    def test_phase_two_sync_repeat_delete_and_disconnect(self):
+        """Only the GitHub HTTP boundary is simulated during sync."""
+        root = "https://api.github.com/repos/student/demo"
+        body = b"import pandas  # discarded after analysis\n"
+        digest = hashlib.sha1(f"blob {len(body)}\0".encode() + body, usedforsecurity=False).hexdigest()
+        source = dict(path="stats.py", type="blob", sha=digest, size=len(body))
+        keep = dict(path="index.ts", type="blob", sha="3"*40, size=10)
+        ignored = dict(path=".env", type="blob", sha="4"*40, size=10)
+        revisions = {"a": [source, keep, ignored], "b": [keep, ignored]}
+        head = "a"
+        trees = []
+
+        def metadata(url, *, params, headers, **options):
+            self.assertNotIn("Authorization", headers)
+            tree_id = ("1" if head == "a" else "2") * 40
+            if url == root:
+                data = SAMPLE
+            elif url == root + "/commits":
+                self.assertEqual(params, {"per_page": 1})
+                data = [{"sha": head*40, "commit": {"tree": {"sha": tree_id}}}]
+            else:
+                self.assertEqual(url, root + "/git/trees/" + tree_id)
+                self.assertEqual(params, {"recursive": "1"})
+                trees.append(head)
+                data = dict(sha=tree_id, truncated=False, tree=revisions[head])
+            return httpx.Response(200, json=data, request=httpx.Request("GET", url))
+
+        def sync_and_read(key):
+            response = self.submit(key)
+            self.assertEqual(response.status_code, 202)
+            self.assertTrue(process_next(self.db))
+            task = self.client.get("/api/v1/tasks/" + response.json()["task_id"]).json()
+            self.assertEqual(task["state"], "succeeded")
+            self.assertNotIn("stats.py", str(task))
+            saved = self.client.get("/api/v1/repos?selected=true").json()["items"]
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["head_sha"], head*40)
+            self.assertNotIn("discarded after analysis", str(saved))
+            return task["result"][0], saved[0]["analysis"]
+
+        with patch("repositories.httpx.get", side_effect=metadata), patch("analysis.httpx.stream") as stream:
+            url = root + "/git/blobs/" + digest
+            stream.return_value.__enter__.return_value = httpx.Response(
+                200, stream=httpx.ByteStream(body), request=httpx.Request("GET", url))
+            first, baseline = sync_and_read("baseline")
+            self.assertEqual(first["files"], 2)
+            self.assertEqual(baseline["sources"], [
+                dict(path="stats.py", kind="import", technologies=["pandas"], sha=digest)])
+            repeat, unchanged = sync_and_read("repeat")
+            self.assertEqual(unchanged, baseline)
+            self.assertEqual([repeat[k] for k in ("added", "modified", "removed")], [0, 0, 0])
+            head = "b"
+            final, report = sync_and_read("deleted")
+            self.assertEqual(trees, ["a", "b"])
+            stream.assert_called_once()
+            self.assertEqual(stream.call_args.args, ("GET", url))
+            self.assertEqual(final["removed"], 1)
+            self.assertEqual(report["sources"], [])
+            self.assertEqual(report["languages"], {"TypeScript": 1})
+            self.assertEqual(report["comparison"], dict(previous_sha="a"*40, changes=[
+                dict(path="stats.py", status="path_removed", technologies=["pandas"])]))
+            self.assertEqual(self.db.scalar(sa.select(Repository.file_index)), {"index.ts": "3"*40})
+
+        removed = self.client.delete("/api/v1/repos/" + self.repo["id"], headers=self.headers)
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(self.client.get("/api/v1/repos?selected=true").json()["items"], [])
+        self.assertIsNone(self.db.scalar(sa.select(Repository)))
+
+    def test_batch_failure_leaves_both_projects_at_the_previous_revision(self):
+        other = SAMPLE | {"id": 16, "full_name": "student/other"}
+        with patch("repositories.github", return_value=(other, False)):
+            response = self.client.put("/api/v1/repos/16", headers=self.headers, json={"name": "other"})
+            self.assertEqual(response.status_code, 200)
+
+        def batch(head, fail_second=False):
+            response = self.submit(head, [15, 16])
+            self.assertEqual(response.status_code, 202)
+            # Row order can differ across databases. Fail the second tree in either order.
+            seen = []
+
+            def fetch(user, path, **params):
+                name = path.split("/")[3]
+                if path.endswith("/commits"):
+                    return snapshot(head, {})[1]
+                if "/git/trees/" in path:
+                    seen.append(name)
+                    return snapshot(head, {name + ".py": head}, fail_second and len(seen) == 2)[2]
+                return (SAMPLE if name == "demo" else other), False
+
+            with patch("sync.github", side_effect=fetch):
+                self.assertTrue(process_next(self.db))
+            self.assertCountEqual(seen, ["demo", "other"])
+            status = self.client.get("/api/v1/tasks/" + response.json()["task_id"]).json()
+            saved = self.client.get("/api/v1/repos?selected=true").json()["items"]
+            return status, saved
+
+        first, baseline = batch("a")
+        self.assertEqual(first["state"], "succeeded")
+        self.assertEqual(len(baseline), 2)
+        failed, saved = batch("b", fail_second=True)
+        self.assertEqual(failed["state"], "failed")
+        self.assertEqual(failed["error_code"], "incomplete_tree")
+        self.assertEqual(saved, baseline)
+        recovered, updated = batch("c")
+        self.assertEqual(recovered["state"], "succeeded")
+        self.assertEqual([r["head_sha"] for r in updated], ["c"*40, "c"*40])
+        for result in recovered["result"]:
+            self.assertEqual(result["previous_sha"], "a"*40)
+            self.assertEqual(result["modified"], 1)
 
     def test_report_is_incremental_and_removed_with_selection(self):
         def fixture(head, files):

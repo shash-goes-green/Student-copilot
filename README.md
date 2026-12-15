@@ -174,6 +174,28 @@ For example, suppose `app.py` switches from `import pandas` to `import flask`. T
 
 Run `docker compose exec -T api python -m unittest test_analysis test_sync` and `docker compose exec -T web npm test` to check the comparison and dashboard with synthetic examples.
 
+## Phase 2 · Day 12 · Verify the sync lifecycle
+
+Day 11 shows what changed. Day 12 tests whether the saved report stays accurate after repeated syncs, deletions and failures. [The sync tests](api/test_sync.py) call the API and run the worker's processing function directly. Simulated GitHub responses make the same changes reproducible without modifying a real repository.
+
+|Action in the test|Expected result|
+|---|---|
+|Sync a project with `stats.py`, `index.ts` and `.env`|The reader verifies the Python file's size and Git identifier. The report shows pandas. The index excludes `.env`.|
+|Sync the same revision again|The report stays identical. The worker skips the file tree and file download.|
+|Delete `stats.py` in the simulated repository and sync|Only TypeScript remains. The comparison records where pandas used to appear. The current findings contain no pandas.|
+|Disconnect the project|The selection, index, comparison and current report disappear. Task summaries contain no source paths.|
+
+A separate test interrupts a two-project sync with an incomplete file list. Both projects keep their previous reports. A later successful sync updates both together. This all-or-nothing behavior is called **atomicity**.
+
+Run the sync tests from the project root with the current API image running. The first command uses SQLite in memory. The second uses temporary PostgreSQL tables that disappear after each test.
+
+```powershell
+docker compose exec -T api python -m unittest -v test_sync
+docker compose exec -T api python -m unittest -v postgres_identity.PostgreSQLSyncTest
+```
+
+These checks do not exercise live GitHub downloads or the Celery scheduler. Each finding describes a project. Phase 3 will address who contributed the code.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

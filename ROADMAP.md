@@ -75,6 +75,14 @@ Added language counts, sampled dependency declarations and Python imports, with 
 
 Compare dependencies and imports per file across the latest two analyzed revisions. Retire old observations from the current report and distinguish missing paths from skipped files. Keep the last comparison through unchanged syncs and failed retries. Test with simulated edits, deletions, unreadable files and sample changes.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49615972664) passed for Day 11 commit c8ef077 on main.
+
+## Phase 2 · Day 12 · Integration and validation
+
+The Phase 2 acceptance scenario passed on SQLite and temporary PostgreSQL tables. Three syncs used two file trees and one file download. An unchanged revision produced no duplicates. Deleting the sampled file retired its finding from the current report. Disconnecting removed the saved report. A separate two-project test verified atomic failure and recovery.
+
+The [Day 12 walkthrough](README.md#phase-2--day-12--verify-the-sync-lifecycle) describes the simulated GitHub responses and how to repeat the tests. Live GitHub file downloads remain unverified. Phase 3 begins with distinguishing project technologies from individual contributions.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

@@ -109,7 +109,7 @@ class SyncTest(SignedInCase):
             first, baseline = sync_and_read("baseline")
             self.assertEqual(baseline["file_history"], [
                 dict(path="stats.py", status="self", sha="d"*40, change=dict(
-                    kind="no_signal", added=0, removed=0, calls_delta=0, flow_delta=0))])
+                    kind="no_signal", added=0, removed=0, calls_delta=0, flow_delta=0, evidence=[]))])
             self.assertNotIn("private_marker", str(baseline))
             self.assertEqual(first["files"], 2)
             self.assertEqual(baseline["sources"], [
@@ -178,6 +178,33 @@ class SyncTest(SignedInCase):
             self.assertEqual(result["previous_sha"], "a"*40)
             self.assertEqual(result["modified"], 1)
 
+    def test_route_evidence_backfills_once_and_leaves_with_student_history(self):
+        body = b"from fastapi import FastAPI\napp = FastAPI()\n@app.get('/private_marker')\ndef home():\n    return 1"
+        replies = snapshot("a", {"api.py": "1"})
+        replies[2][0]["tree"][0]["size"] = len(body)
+        history = ([dict(sha="a"*40, parents=[], author=dict(type="User", id=42))], False)
+        with patch("analysis.read_blob", return_value=body):
+            self.run_job(replies + [history])
+        row = self.db.scalar(sa.select(Repository))
+        old = row.analysis
+        expected = [dict(skill="fastapi", kind="route", line=3)]
+        self.assertEqual(old["file_history"][0]["change"].pop("evidence"), expected)
+        sa.orm.attributes.flag_modified(row, "analysis")
+        self.db.commit()
+        with patch("sync.read_blob", return_value=body) as read:
+            self.run_job(replies[:2] + [history], "backfill")
+            self.run_job(replies[:2], "repeat")
+            read.assert_called_once()
+        saved = self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
+        self.assertEqual(saved["file_history"][0]["change"]["evidence"], expected)
+        self.assertNotIn("private_marker", str(saved))
+        next_revision = snapshot("b", {"api.py": "2"})
+        next_revision[2][0]["tree"][0]["size"] = len(body)
+        other = ([dict(sha="b"*40, parents=[], author=dict(type="User", id=77))], False)
+        with patch("analysis.read_blob", return_value=body):
+            self.run_job(next_revision + [other], "team")
+        self.assertEqual(row.analysis["file_history"], [dict(path="api.py", sha="b"*40, status="other")])
+
     def test_compare_only_verified_parent_and_retry_on_same_head(self):
         replies = snapshot("a", {"main.py": "1"})
         current = b"import flask\nif ready:\n    flask.jsonify('discard_me')"
@@ -200,7 +227,7 @@ class SyncTest(SignedInCase):
             report = self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
             self.assertNotIn("discard_me", str(report))
             self.assertEqual(report["file_history"][0]["change"], dict(
-                kind="logic_added", added=2, removed=0, calls_delta=1, flow_delta=1))
+                kind="logic_added", added=2, removed=0, calls_delta=1, flow_delta=1, evidence=[]))
 
     def test_missing_parent_path_is_not_a_new_implementation(self):
         replies = snapshot("a", {"new.py": "1"})

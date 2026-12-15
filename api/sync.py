@@ -173,7 +173,10 @@ def file_history(user, root, head, report, bodies):
     for source in sources[:HISTORY_LIMIT]:
         path = source["path"]
         prior = cached.get(path, {})
-        retry = prior.get("status") == "self" and prior.get("change", {}).get("kind") in (None, "unavailable")
+        summary = prior.get("change", {})
+        retry = prior.get("status") == "self" and (
+            summary.get("kind") in (None, "unavailable") or
+            ("added" in summary and "evidence" not in summary))
         if prior and prior["status"] != "unavailable" and not retry:
             history.append(prior)
             continue

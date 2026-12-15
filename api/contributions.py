@@ -3,6 +3,7 @@ import ast
 from collections import Counter
 
 from analysis import MAX_BYTES
+from route_evidence import route_evidence
 
 
 def structure(data):
@@ -31,14 +32,15 @@ def structure(data):
             items = value if isinstance(value, list) else [value]
             fields.append(tuple(ast.dump(v) if isinstance(v, ast.AST) else v for v in items))
         statements[(type(node), *fields)] += 1
-    return statements, signals
+    return statements, signals, tree
 
 
 def compare_python(before, after):
     """Count statement differences as observations, never as a skill score."""
     try:
-        old, previous = structure(before)
-        new, current = structure(after)
+        old, previous, old_tree = structure(before)
+        new, current, new_tree = structure(after)
+        evidence = route_evidence(old_tree, new_tree)
     except (ValueError, SyntaxError, RecursionError, OverflowError):
         return {"kind": "unreadable"}
     added = (new - old).total()
@@ -53,4 +55,5 @@ def compare_python(before, after):
         kind = "removed"
     else:
         kind = "no_signal"
-    return dict(kind=kind, added=added, removed=removed, calls_delta=calls, flow_delta=flow)
+    return dict(kind=kind, added=added, removed=removed, calls_delta=calls, flow_delta=flow,
+                evidence=evidence)

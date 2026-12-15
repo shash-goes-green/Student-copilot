@@ -118,7 +118,7 @@ export function ProjectReport({ repo }: { repo: Repo }) {
     <h4>Latest file changes</h4>
     {!report.file_history ? <p>Sync this project to check file history.</p> :
       report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
-        <p>We check up to two Python files with recognized imports. The latest author may have
+        <p>We check up to two Python files, including a test file when available. The latest author may have
           changed just one line. Open the commit to see what changed.</p>
         {report.file_history.map(entry => <div className="finding" key={entry.path}>
           <strong>{entry.path}</strong>
@@ -171,13 +171,15 @@ function failure(response: Response) {
   }
 }
 
+type Citation = { path: string; sha: string; line: number; url: string };
+
 type Rating = {
   slug: string;
   name: string;
   level: number;
   confidence: string;
   rationale: string;
-  evidence: { id: string; project: string; path: string; sha: string; line: number; url: string }[];
+  evidence: (Citation & { id: string; project: string; test?: Citation | null })[];
 };
 
 export function RatingList({ ratings }: { ratings: Rating[] }) {
@@ -193,9 +195,14 @@ export function RatingList({ ratings }: { ratings: Rating[] }) {
     <details>
       <summary>View supporting code ({rating.evidence.length})</summary>
       <ul>{rating.evidence.map(item => <li key={item.id}>
-        <a href={item.url} target="_blank" rel="noreferrer">
-          {item.project} · {item.path} · line {item.line}
-        </a>{" "}<code>{item.sha.slice(0, 8)}</code>
+        <strong>{item.project}</strong>
+        <div>Route · <a href={item.url} target="_blank" rel="noreferrer">
+          {item.path} · line {item.line}
+        </a>{" "}<code>{item.sha.slice(0, 8)}</code></div>
+        {item.test ? <div>Test assertion · <a href={item.test.url} target="_blank" rel="noreferrer">
+          {item.test.path} · line {item.test.line}
+        </a>{" "}<code>{item.test.sha.slice(0, 8)}</code></div> :
+          <div>No matching test linked to your account.</div>}
       </li>)}</ul>
     </details>
   </article>)}</>;
@@ -237,7 +244,8 @@ function SkillRatings() {
         Level 3 requires tested work in two projects.</p>
       <p>Confidence describes the supporting evidence. Linked implementation earns medium confidence.
         High confidence requires independent review. Unclear authorship stays unscored.</p>
-      <p>Currently only route implementation is verified. Tests and reviews are still pending.</p>
+      <p>A matching test must request the same route and check its response status.
+        We inspect the code without running it. A link does not confirm the test passed.</p>
     </details>
   </section>;
 }
@@ -363,7 +371,8 @@ export default function Projects({ csrf }: { csrf: string }) {
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
     <p>Sync a selected public project to identify technologies and check the latest changes.
-      Each sync can sample six small files and check the latest author of up to two Python files.
+      Each sync can sample six small files and check the latest author of up to two Python files,
+      including one test file when available.
       For commits linked to you, we also check the previous file version.
       We keep the findings and discard file contents.</p>
     <div className="project-actions">

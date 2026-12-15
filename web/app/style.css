@@ -28,6 +28,8 @@ p { margin: 8px 0 0; color: #4b615a; }
 .skill-rating ul { padding-left: 20px; margin: 8px 0 0; }
 .skill-rating li + li { margin-top: 8px; }
 .skill-rating a { max-width: 100%; }
+.skill-rating li div { margin-top: 4px; font-size: .94rem; }
+.skill-rating code { color: #4b615a; }
 .projects h2 { margin-top: 8px; }
 .project-actions { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 18px; }
 .projects ul { padding: 0; list-style: none; margin: 0; }

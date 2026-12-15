@@ -50,6 +50,22 @@ test("ratings explain the level, confidence and original citation", () => {
   assert.ok(html.includes(rating.rationale));
   assert.ok(html.includes(url));
   assert.match(html, /main.py · line 7/);
+  assert.match(html, /No matching test linked/);
+  assert.doesNotMatch(html, /Test assertion/);
+});
+
+test("a tested route links implementation and assertion to their respective commits", () => {
+  const url = `https://github.com/sample/demo/blob/${previous}/main.py#L7`;
+  const check = { path: "test_main.py", line: 12, sha: head,
+    url: `https://github.com/sample/demo/blob/${head}/test_main.py#L12` };
+  const rating = { slug: "fastapi", name: "FastAPI", level: 2, confidence: "medium",
+    rationale: "Test results are unverified.",
+    evidence: [{ id: "1", project: "sample/demo", path: "main.py", sha: previous, line: 7, url, test: check }] };
+  const html = renderToStaticMarkup(createElement(RatingList, { ratings: [rating] }));
+  assert.match(html, /Level 2 of 3/);
+  assert.match(html, /Test assertion/);
+  assert.ok(html.includes(url) && html.includes(check.url));
+  assert.match(html, /Test results are unverified/);
 });
 
 test("unscored accounts explain how to qualify without showing a zero score", () => {

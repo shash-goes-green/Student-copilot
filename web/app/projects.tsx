@@ -58,6 +58,7 @@ type Repo = {
   selected: boolean;
   head_sha: string | null;
   synced_at: string | null;
+  saved_evidence?: (RouteEvidence & { id: string; path: string; sha: string })[];
   analysis: {
     languages: Record<string, number>;
     sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
@@ -103,6 +104,14 @@ export function ProjectReport({ repo }: { repo: Repo }) {
   return <details className="report">
     <summary>Project technologies</summary>
     <p>These findings describe the project. No personal skill ratings have been assigned.</p>
+    <h4>Saved skill evidence</h4>
+    {repo.saved_evidence?.length ? <>
+      <p>These routes are still present. Each link opens your original contribution, even if the file has changed.</p>
+      {repo.saved_evidence.map(item => <div className="route-evidence" key={item.id}>
+        <strong>{skillNames[item.skill]} route</strong>
+        <div>{fileLink(repo.full_name, item.sha, item.path, item.line)} · <code>{item.sha.slice(0, 8)}</code></div>
+      </div>)}
+    </> : <p>No saved routes verified in this revision. Sync to check your project.</p>}
     <h4>Latest file changes</h4>
     {!report.file_history ? <p>Sync this project to check file history.</p> :
       report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
@@ -260,7 +269,7 @@ export default function Projects({ csrf }: { csrf: string }) {
         await load("saved", page.items.length === 1 && cursor > 1 ? cursor - 1 : cursor);
         return;
       }
-      const updated = remove ? { ...repo, selected: false, id: null, analysis: null,
+      const updated = remove ? { ...repo, selected: false, id: null, analysis: null, saved_evidence: [],
         head_sha: null, synced_at: null } : await response.json();
       setPage({ ...page, items: page.items.map(item => item.github_id === repo.github_id ? updated : item) });
       setMessage(repo.full_name + (remove ? " removed from your selections." : " selected."));

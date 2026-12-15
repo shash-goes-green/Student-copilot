@@ -6,9 +6,9 @@ import { ProjectReport } from "./.next/report-test/projects.js";
 
 const head = "a".repeat(40);
 const previous = "b".repeat(40);
-function render(changes, history) {
+function render(changes, history, saved = []) {
   const repo = {
-    full_name: "sample/demo", head_sha: head,
+    full_name: "sample/demo", head_sha: head, saved_evidence: saved,
     analysis: {
       languages: {}, sources: [], skipped: 0, file_history: history,
       comparison: changes && { previous_sha: previous, changes },
@@ -16,6 +16,17 @@ function render(changes, history) {
   };
   return renderToStaticMarkup(createElement(ProjectReport, { repo }));
 }
+
+test("saved citations stay pinned to the original author after a teammate edits the file", () => {
+  const item = { id: "1", skill: "flask", kind: "route", path: "api/#1.py", sha: previous, line: 12 };
+  const latest = [{ path: item.path, status: "other", sha: head }];
+  const html = render([], latest, [item]);
+  assert.match(html, /Saved skill evidence/);
+  assert.match(html, /another account/);
+  assert.ok(html.includes(`/blob/${previous}/api/%231.py#L12`));
+  assert.ok(!html.includes(`/blob/${head}/`));
+  assert.doesNotMatch(render([], latest), /#L12/);
+});
 
 test("file history points to the actual change and separates authorship from skills", () => {
   const html = render([], [

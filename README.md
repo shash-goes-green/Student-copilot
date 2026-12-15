@@ -264,6 +264,24 @@ The first sync can import findings still present in a Day 15 report. Earlier fin
 
 Run `docker compose exec -T api python -m unittest test_sync postgres_identity.PostgreSQLSyncTest` to exercise both database backends using synthetic repositories.
 
+## Phase 3 · Day 17 · Understand your skill ratings
+
+Day 16 saved individual contributions. Day 17 groups eligible citations by framework and explains the resulting level. Open **Dashboard → Skill ratings → View supporting code** to inspect the original lines. Sync older projects once to record their fork status. A completed sync or removal refreshes ratings automatically.
+
+Suppose you added two FastAPI routes and a teammate configured Redis. The dashboard can show **FastAPI · Level 1 · Medium confidence** with two links. Redis stays unscored. Adding a third route gives you another example of implementation. Progressing to Level 2 requires evidence that you also tested that work.
+
+|Level|Evidence required for the same skill|
+|---|---|
+|1|An implementation linked to your account|
+|2|Implementation and tests attributable to you in the same project|
+|3|Implementation and attributable tests in at least two distinct projects|
+
+Confidence describes how strongly the evidence supports the attribution. Linked implementation earns medium confidence. Independent review is required for high confidence. Unclear authorship stays unscored. The levels describe only the work observed in selected projects.
+
+[The rating engine](api/ratings.py) calculates the current result from saved citations each time it is requested. Removing the last qualifying route removes the rating on refresh. Imports and dependency declarations alone cannot earn a rating. Forks and projects with unknown fork status are excluded while upstream comparisons are unavailable.
+
+The live system currently collects FastAPI and Flask route implementations. Only Level 1 with medium confidence is available from live data. The higher-level rules use simulated test and review inputs in [the tests](api/test_ratings.py). Run `docker compose exec -T api python -m unittest test_ratings postgres_identity.PostgreSQLRatingTest` to check the rules and account isolation.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

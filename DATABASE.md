@@ -38,7 +38,7 @@ erDiagram
 |repos|github_id, full_name, head_sha, synced_at, file_index JSON mapping paths to blob identifiers, nullable analysis JSON with language counts and file findings, unique(user_id,github_id)|
 |skills|slug unique, category, aliases text[], related_ids uuid[]|
 |evidence|Day 16 stores id, repo_id, skill slug, original sha, path, line, verified_blob and fingerprint with unique(repo_id, fingerprint). The owning selection determines the student.|
-|ratings|skill_id, level smallint 1–3, confidence, rationale, rule_version, unique(user_id,skill_id)|
+|ratings|Day 17 computes level, confidence, rationale and rule_version per owner and skill on read. No separate ratings table is required.|
 |jobs|title, employer, location, employment_type, experience, description, eligibility jsonb, deadline nullable, status, apply_type, embedding vector(384), revision|
 |sources|job_id, provider, external_key, url, last_seen, unique(provider,external_key) with owner-prefixed keys for imports|
 |requirements|job_id, skill_id, priority, original_text, unique(job_id,skill_id). Retain unmapped terms separately in job eligibility JSON|

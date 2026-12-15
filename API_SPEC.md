@@ -69,6 +69,12 @@ Poll GET /tasks/{id} with increasing delays. A queued retry includes retry_at in
 
 After a successful task, refresh GET /repos?selected=true. Each selected repository has an analysis field. It is null until a report exists. Version 1 includes version, languages (file counts by recognized extension), sources (parsed files) and skipped (eligible candidates omitted or unparseable). Each source has path, sha (Git blob ID), kind (dependency or import) and technologies (recognized names). Use the repository head_sha for GitHub file links. Raw contents are never returned. The report and file index update together.
 
+## Phase 3 · Day 17 · Skill ratings
+
+GET /skills returns a list for the signed-in student. Each entry contains slug, name, level, confidence, rationale, rule_version, related and evidence. Rule version 1 derives ratings on demand from active FastAPI and Flask route citations in confirmed non-fork projects. Related skills are currently empty. A project synced before this feature needs another sync to populate `analysis.fork`.
+
+GET /skills/{slug}/evidence returns the same supporting citations for a skill. Each includes id, skill, repo_id, project, path, sha, line, lines, kind, url and excluded. The original GitHub line link is pinned to the author commit. Excluded is currently false. The web proxy accepts fastapi and flask. Both endpoints require a session and return an empty list when no matching evidence exists.
+
 ## Phase 3 · Day 16 · Saved evidence
 
 Repository summaries include `saved_evidence`, an array scoped to the signed-in student's selection. Each entry has a stable `id`, `skill`, `kind` (route), `path`, original commit `sha` and one-based `line`. Build links with this SHA even if the latest file author differs. Only entries verified against the last successful file index are returned. Unselected repositories return an empty list. The latest-change findings remain in `analysis.file_history`.

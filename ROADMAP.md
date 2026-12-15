@@ -107,6 +107,12 @@ Added reviewable FastAPI and Flask route findings for student-linked changes, wi
 
 Keep original FastAPI and Flask citations across later changes. Recheck route identity when the file changes, hide unverified citations and remove those whose route or file disappears. Tests use simulated repositories and cover migration, backfill, duplicates, teammate edits, isolation, failed syncs and disconnects. Personal ratings and disputes remain future work.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49626254315) passed for Day 16 commit 420d0d8 on main.
+
+## Phase 3 · Day 17 · Skill ratings and confidence
+
+Derive personal FastAPI and Flask ratings from active, student-linked route citations. The dashboard shows the rationale and original code links. Local tests cover account isolation, stale evidence, dependency-only projects, fork exclusion, removal and the higher-level rules with synthetic inputs. Live test attribution, independent review and disputes remain future work.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

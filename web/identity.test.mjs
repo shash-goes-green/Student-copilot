@@ -8,8 +8,10 @@ import { setTimeout as wait } from "node:timers/promises";
 
 test("Next forwards OAuth redirects, both cookies and authenticated writes", {timeout: 30000}, async t => {
   const requests = [];
-  const api = createServer((req, res) => {
-    requests.push({ url: req.url, headers: req.headers, method: req.method });
+  const api = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push({ url: req.url, headers: req.headers, method: req.method, body });
     if (req.url === "/api/v1/auth/github") {
       res.writeHead(302, { Location: "https://github.com/login/oauth/authorize?state=demo",
         "Set-Cookie": "__Host-github=flow; Path=/; Secure; HttpOnly; SameSite=Lax" });
@@ -79,7 +81,21 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   await call("tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal(requests.at(-1).url, "/api/v1/tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal((await call("tasks/not-an-id")).status, 404);
-  for (const path of ["skills", "skills/fastapi/evidence", "skills/flask/evidence"]) {
+  const evidence = "evidence/01234567-89ab-cdef-0123-456789abcdef";
+  const body = JSON.stringify({excluded: true});
+  await call(evidence + "?user_id=other", {method: "PATCH", body, headers: {
+    cookie: "__Host-student=session", "x-csrf-token": "demo", origin: "http://localhost:3000",
+    "content-type": "application/json"
+  }});
+  const write = requests.at(-1);
+  assert.equal(write.url, "/api/v1/" + evidence);
+  assert.equal(write.method, "PATCH");
+  assert.equal(write.headers.cookie, "__Host-student=session");
+  assert.equal(write.headers["x-csrf-token"], "demo");
+  assert.equal(write.body, body);
+  assert.equal((await call(evidence)).status, 404);
+  assert.equal((await call("evidence/unknown", {method: "PATCH"})).status, 404);
+  for (const path of ["skills", "skills/review", "skills/fastapi/evidence", "skills/flask/evidence"]) {
     await call(path + "?user_id=other", { headers: { cookie: "__Host-student=session" } });
     assert.equal(requests.at(-1).url, "/api/v1/" + path);
     assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");

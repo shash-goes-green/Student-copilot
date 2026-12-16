@@ -89,6 +89,7 @@ function RouteFindings({ name, path, revision, change }: {
   if (!change.evidence.length) return <p>No new FastAPI or Flask routes detected in this change.</p>;
   return <div className="route-evidence">
     <strong>Skill evidence for review</strong>
+    <p>This history includes excluded routes. Check Skill ratings to see what counts.</p>
     {change.evidence.map(item => <div key={item.line}>
       New {skillNames[item.skill]} route · {fileLink(name, revision, path, item.line)}
     </div>)}
@@ -114,7 +115,7 @@ export function ProjectReport({ repo }: { repo: Repo }) {
         <strong>{skillNames[item.skill]} route</strong>
         <div>{fileLink(repo.full_name, item.sha, item.path, item.line)} · <code>{item.sha.slice(0, 8)}</code></div>
       </div>)}
-    </> : <p>No saved routes verified in this revision. Sync to check your project.</p>}
+    </> : <p>No active routes verified in this revision. Check excluded evidence or sync again.</p>}
     <h4>Latest file changes</h4>
     {!report.file_history ? <p>Sync this project to check file history.</p> :
       report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
@@ -172,6 +173,10 @@ function failure(response: Response) {
 }
 
 type Citation = { path: string; sha: string; line: number; url: string };
+type Contribution = Citation & { id: string; project: string; skill: keyof typeof skillNames;
+  test?: Citation | null; excluded: boolean };
+type Review = { ratings: Rating[]; excluded: Contribution[] };
+type Controls = { busy: boolean; decide: (item: Contribution) => void };
 
 type Rating = {
   slug: string;
@@ -179,13 +184,30 @@ type Rating = {
   level: number;
   confidence: string;
   rationale: string;
-  evidence: (Citation & { id: string; project: string; test?: Citation | null })[];
+  evidence: Contribution[];
 };
 
-export function RatingList({ ratings }: { ratings: Rating[] }) {
-  if (!ratings.length) return <p>Sync a project to check for FastAPI or Flask routes linked to you.
-    Imports alone and forked repositories do not earn a rating.</p>;
-  return <>{ratings.map(rating => <article key={rating.slug} className="skill-rating">
+export function RatingList({ ratings, excluded = [], busy, decide }: Review & Controls) {
+  function contribution(item: Contribution) {
+    return <li key={item.id}>
+      <strong>{item.excluded && skillNames[item.skill] + " · "}{item.project}</strong>
+      <div>Route · <a href={item.url} target="_blank" rel="noreferrer">
+        {item.path} · line {item.line}
+      </a>{" "}<code>{item.sha.slice(0, 8)}</code></div>
+      {item.test ? <div>Test assertion · <a href={item.test.url} target="_blank" rel="noreferrer">
+        {item.test.path} · line {item.test.line}
+      </a>{" "}<code>{item.test.sha.slice(0, 8)}</code></div> :
+        <div>No matching test linked to your account.</div>}
+      <button className="quiet" disabled={busy} onClick={() => decide(item)}>
+        {item.excluded ? "Restore to ratings" : "Exclude from ratings"}
+      </button>
+    </li>;
+  }
+  return <>
+    {!ratings.length && (excluded.length ? <p>All current evidence is excluded.</p> :
+      <p>Sync a project to check for FastAPI or Flask routes linked to you.
+        Imports alone and forked repositories do not earn a rating.</p>)}
+    {ratings.map(rating => <article key={rating.slug} className="skill-rating">
     <div className="row">
       <h3>{rating.name}</h3>
       <strong>Level {rating.level} of 3</strong>
@@ -194,28 +216,26 @@ export function RatingList({ ratings }: { ratings: Rating[] }) {
     <p>{rating.rationale}</p>
     <details>
       <summary>View supporting code ({rating.evidence.length})</summary>
-      <ul>{rating.evidence.map(item => <li key={item.id}>
-        <strong>{item.project}</strong>
-        <div>Route · <a href={item.url} target="_blank" rel="noreferrer">
-          {item.path} · line {item.line}
-        </a>{" "}<code>{item.sha.slice(0, 8)}</code></div>
-        {item.test ? <div>Test assertion · <a href={item.test.url} target="_blank" rel="noreferrer">
-          {item.test.path} · line {item.test.line}
-        </a>{" "}<code>{item.test.sha.slice(0, 8)}</code></div> :
-          <div>No matching test linked to your account.</div>}
-      </li>)}</ul>
+      <p>Incorrect attribution? Exclude the route and its linked test from your ratings.
+        You can restore them later. Your GitHub project stays unchanged.</p>
+      <ul>{rating.evidence.map(contribution)}</ul>
     </details>
-  </article>)}</>;
+  </article>)}
+  {excluded.length > 0 && <details className="skill-rating">
+    <summary>Excluded evidence ({excluded.length})</summary>
+    <ul>{excluded.map(contribution)}</ul>
+  </details>}
+  </>;
 }
 
-function SkillRatings() {
-  const [ratings, setRatings] = useState<Rating[] | null>();
+function SkillRatings({ busy, decide, decision }: Controls & { decision: string }) {
+  const [ratings, setRatings] = useState<Review | null>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
       try {
-        const result = await fetch("/api/v1/skills", { cache: "no-store", signal: controller.signal });
+        const result = await fetch("/api/v1/skills/review", { cache: "no-store", signal: controller.signal });
         if (!result.ok) throw new Error();
         const data = await result.json();
         if (!controller.signal.aborted) setRatings(data);
@@ -230,14 +250,15 @@ function SkillRatings() {
     <small>Developer skill passport</small>
     <div className="row">
       <h2 id="ratings-title">Skill ratings</h2>
-      <button className="quiet" disabled={ratings === undefined} onClick={() => {
+      <button className="quiet" disabled={busy || ratings === undefined} onClick={() => {
         setRatings(undefined);
         setAttempt(n => n + 1);
       }}>Refresh ratings</button>
     </div>
+    {decision && <p role="status">{decision}</p>}
     {ratings === undefined ? <p role="status">Checking saved evidence…</p> :
       ratings === null ? <p role="alert">Couldn’t load ratings. Refresh ratings or sign in again.</p> :
-      <RatingList ratings={ratings} />}
+      <RatingList {...ratings} busy={busy} decide={decide} />}
     <details className="rating-guide">
       <summary>How ratings work</summary>
       <p>Level 1 requires linked implementation. Level 2 requires your tests for that work.
@@ -252,6 +273,7 @@ function SkillRatings() {
 
 export default function Projects({ csrf }: { csrf: string }) {
   const [revision, setRevision] = useState(0);
+  const [decision, setDecision] = useState("");
   const [view, setView] = useState<View>();
   const [page, setPage] = useState<Page>();
   const [cursor, setCursor] = useState(1);
@@ -259,6 +281,28 @@ export default function Projects({ csrf }: { csrf: string }) {
   const [message, setMessage] = useState("");
   const polling = useRef<AbortController | null>(null);
   useEffect(() => () => polling.current?.abort(), []);
+
+  async function decide(item: Contribution) {
+    setBusy(true);
+    setDecision("Updating evidence…");
+    try {
+      const result = await fetch("/api/v1/evidence/" + item.id, {
+        method: "PATCH", headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
+        body: JSON.stringify({ excluded: !item.excluded }),
+      });
+      if (!result.ok) {
+        setDecision(result.status === 404 ? "Evidence unavailable. Refresh ratings." : failure(result));
+        return;
+      }
+      setDecision(item.excluded ? "Evidence restored." : "Evidence excluded. Open Excluded evidence to restore it.");
+      setRevision(n => n + 1);
+      if (view) await load(view, cursor);
+    } catch {
+      setDecision("Couldn’t confirm the change. Refresh ratings to check.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sync(repo: Repo) {
     if (!view) return;
@@ -366,7 +410,7 @@ export default function Projects({ csrf }: { csrf: string }) {
   }
 
   return <>
-  <SkillRatings key={revision} />
+  <SkillRatings key={revision} busy={busy} decide={decide} decision={decision} />
   <section className="panel projects" aria-labelledby="projects-title">
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>

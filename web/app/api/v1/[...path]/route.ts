@@ -6,6 +6,7 @@ const routes: Record<string, string[]> = {
   me: ["GET", "PATCH"],
   repos: ["GET"],
   skills: ["GET"],
+  "skills/review": ["GET"],
   "skills/fastapi/evidence": ["GET"],
   "skills/flask/evidence": ["GET"],
   sync: ["POST"],
@@ -18,7 +19,8 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
     (request.method === "PUT" && /^repos\/[1-9]\d{0,18}$/.test(path)) ||
     (request.method === "DELETE" && /^repos\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path));
   const taskRead = request.method === "GET" && /^tasks\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
-  if (!taskRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
+  const decision = request.method === "PATCH" && /^evidence\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
+  if (!decision && !taskRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
     return new Response(null, { status: 404 });
   }
   const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");

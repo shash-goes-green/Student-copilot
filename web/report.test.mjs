@@ -66,6 +66,17 @@ test("a tested route links implementation and assertion to their respective comm
   assert.match(html, /Test assertion/);
   assert.ok(html.includes(url) && html.includes(check.url));
   assert.match(html, /Test results are unverified/);
+  assert.match(html, /Exclude from ratings/);
+});
+
+test("the last excluded contribution can still be reviewed and restored", () => {
+  const item = { id: "1", excluded: true, skill: "flask", project: "sample/demo",
+    path: "main.py", sha: previous, line: 7, url: "https://github.com/sample/demo" };
+  const html = renderToStaticMarkup(createElement(RatingList, { ratings: [], excluded: [item] }));
+  assert.match(html, /Excluded evidence \(1\)/);
+  assert.match(html, /Flask · sample\/demo/);
+  assert.match(html, /Restore to ratings/);
+  assert.doesNotMatch(html, /Level |Sync a project|Exclude from ratings/);
 });
 
 test("unscored accounts explain how to qualify without showing a zero score", () => {

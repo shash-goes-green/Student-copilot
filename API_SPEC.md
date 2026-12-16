@@ -34,7 +34,7 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 
 Tasks move queued → running → succeeded or failed. Applications support saved, applied, interview, offer, rejected and withdrawn. Opening a portal or composing email never marks applied. No automatic sending endpoint.
 
-Example for GET /jobs/{id} with all required skills and no preferred skills listed
+Planned ranking example for GET /jobs/{id} with all required skills and no preferred skills listed
 
 ```json
 {"title":"Backend Intern","employer":"Example","deadline":null,"eligibility":"pass","requirements":["python"],"score":96,"breakdown":{"required":1,"preferred":null,"semantic":0.8},"gaps":[],"apply_type":"external","source_url":"https://example.org/jobs/1","id":"11111111-1111-4111-8111-111111111111"}
@@ -75,6 +75,12 @@ After a successful task, refresh GET /repos?selected=true. Each selected reposit
 Rule version 2 adds a nullable `test` to each supporting route in GET /skills and GET /skills/{slug}/evidence. A match includes path, sha, line and url for the assertion, separate from the implementation commit. Null means no qualifying match was verified in the sample. A test link indicates static evidence only. It carries no execution result.
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
+
+## Phase 4 · Day 21 · Active job reads
+
+The contract table above includes future routes. Today GET /jobs supports role (title substring), location (substring), cursor (one-based page) and limit (1–100, default 20). It returns {items,next_cursor} ordered newest first with a UUID tie-breaker. Items include id, title, employer, location, employment_type, deadline, sources [{provider,url}], revision, eligibility ("unknown") and score (null).
+
+GET /jobs/{id} adds description, experience, eligibility_criteria, apply_type and source_url. Both endpoints require a session and expose only open, unexpired shared jobs and the caller's own active imports. An unavailable job returns 404. A missing deadline is null. Eligibility filtering, scoring, skill extraction and POST /jobs are pending.
 
 ## Phase 3 · Day 20 · Passport connections
 

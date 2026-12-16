@@ -131,6 +131,12 @@ Students can privately exclude and restore a route with its linked test. The das
 
 The dashboard groups active citations by project and skill, links to original code and shows related skills backed by work in a common project. Team and dependency-only fixtures passed locally on SQLite and PostgreSQL with simulated GitHub responses. The [demo](README.md#phase-3--day-20--developer-skill-passport-demo) covers inspection, exclusion and restoration. Personal ratings currently cover FastAPI and Flask. The student cohort evaluation remains separate.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49827897490) passed for Phase 3 Day 20 commit 596f582 on main.
+
+## Phase 4 · Day 21 · Job storage and normalization
+
+Store complete job snapshots with provider identities, private ownership and revision tracking. Signed-in students can query active jobs by title and location through the API. SQLite and PostgreSQL tests use synthetic records. Live feed adapters, manual input, cross-provider duplicate review and the discovery interface remain ahead.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0007_exclusions and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0008_jobs and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -339,6 +339,28 @@ docker compose exec -T api python -m unittest -v test_sync.SyncTest.test_passpor
 The team project credits the student's FastAPI route and links to line 3. The teammate's Flask route and Redis dependency remain project context. The second project lists all three packages and earns no rating. The last test shows how excluding the final shared route removes the connection while both skills still have evidence elsewhere.
 
 Follow the data from [repository sync](api/sync.py) through [rating rules](api/ratings.py) to [the graph](web/app/passport.tsx). The API compares sets of project IDs for each pair of skills. The dashboard groups active citations by project ID and then skill. This keeps the graph in sync with the same evidence used to calculate ratings.
+
+## Phase 4 · Day 21 · Job discovery foundation
+
+Phase 3 built the student's skill passport. Phase 4 starts the other side of a future match by giving jobs from different sources a common format.
+
+Imagine a board posts a Backend Intern opening in Pune with ID 42. A second download may have extra spaces in the title or express the same deadline in a different time zone. [Posting](api/jobs.py) cleans up labels and converts deadlines to UTC. The [database](api/migrations/versions/0008_jobs.py) separates the role from the source that supplied it.
+
+|Incoming record|Result|
+|---|---|
+|Same provider, board and ID with equivalent content|Update the last-seen time and keep the revision|
+|Same source with a changed description|Update the job and increase its revision|
+|Different board using ID 42|Keep a separate job|
+|A student's private import|Only that account can see it|
+|Explicit closure or elapsed deadline|Hide the job from both list and detail reads|
+
+After signing in, open [the job API](http://localhost:3000/api/v1/jobs?role=Intern&location=Pune). An empty list is expected before ingestion. Day 21 provides an internal storage function and read-only API. The provider connectors, private paste form, job browser and matching scores are future work.
+
+Run the [sample scenarios](api/test_jobs.py) on temporary PostgreSQL tables with the stack running.
+
+```powershell
+docker compose exec -T api python -m unittest -v postgres_identity.PostgreSQLJobTest
+```
 
 ## Git in this workspace
 

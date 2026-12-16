@@ -39,7 +39,7 @@ erDiagram
 |skills|slug unique, category, aliases text[], related_ids uuid[]|
 |evidence|Day 16 stores id, repo_id, skill slug, original sha, path, line, verified_blob and fingerprint with unique(repo_id, fingerprint). The owning selection determines the student.|
 |ratings|Day 17 computes level, confidence, rationale and rule_version per owner and skill on read. No separate ratings table is required.|
-|jobs|title, employer, location, employment_type, experience, description, eligibility jsonb, deadline nullable, status, apply_type, embedding vector(384), revision|
+|jobs|user_id nullable, title, employer, location, employment_type, experience, description, eligibility JSON, deadline nullable, status, apply_type, revision|
 |sources|job_id, provider, external_key, url, last_seen, unique(provider,external_key) with owner-prefixed keys for imports|
 |requirements|job_id, skill_id, priority, original_text, unique(job_id,skill_id). Retain unmapped terms separately in job eligibility JSON|
 |matches|job_id, evidence_version, revision, model_version, eligibility, score numeric nullable, breakdown jsonb, unique(user_id,job_id)|
@@ -53,4 +53,6 @@ Migration 0006_evidence deletes citations when the owning repository is deleted.
 
 Phase 3 · Day 19 migration 0007_exclusions adds evidence.excluded with a default of false for existing and new rows. A decision locks the owned citation and increments users.evidence_version in the same transaction only when the flag changes. Ratings use active evidence on read. Downgrading drops exclusion decisions.
 
-Planned work includes skill IDs. Index jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.
+Phase 4 · Day 21 migration 0008_jobs indexes jobs by owner and by (status, deadline). Each source inherits ownership through job_id. Shared keys combine a lowercased board identifier and a case-sensitive external ID. Manual keys use the owner's UUID and a stable import ID. Deleting a user cascades to private jobs and their sources. Downgrading this migration removes both tables and their data.
+
+Planned work includes skill IDs and job embeddings. Index matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.

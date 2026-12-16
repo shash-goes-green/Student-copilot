@@ -81,6 +81,43 @@ class RatingTest(SignedInCase):
         self.db.commit()
         self.assertEqual(self.client.get("/api/v1/skills").json()[0]["level"], 2)
 
+    def test_exclude_restore_and_replay(self):
+        self.sign_in()
+        self.project(1)
+        base = "/api/v1/skills"
+        original = self.client.get(base).json()
+        item, = original[0]["evidence"]
+        url = "/api/v1/evidence/" + item["id"]
+        for value, version in [(True, 1), (True, 1), (False, 2)]:
+            response = self.client.patch(url, headers=self.headers, json={"excluded": value})
+            self.assertEqual(response.json(), {"id": item["id"], "excluded": value})
+            self.assertEqual(self.db.scalar(sa.select(User.evidence_version).where(User.id == self.owner)), version)
+            expected = [] if value else original
+            self.assertEqual(self.client.get(base).json(), expected)
+            self.assertEqual(self.client.get(base + "/review").json(),
+                             dict(ratings=expected, excluded=[dict(item, excluded=True)] if value else []))
+            self.assertEqual(self.client.get(base + "/fastapi/evidence").json(), [dict(item, excluded=value)])
+
+    def test_private_decisions(self):
+        self.sign_in()
+        self.project(1)
+        review = "/api/v1/skills/review"
+        original = self.client.get(review).json()
+        url = "/api/v1/evidence/" + original["ratings"][0]["evidence"][0]["id"]
+        body = {"excluded": True}
+        self.assertEqual(self.client.patch(url, json=body).status_code, 403)
+        for invalid in [{}, {"excluded": "false"}, dict(body, user_id=str(self.owner))]:
+            self.assertEqual(self.client.patch(url, headers=self.headers, json=invalid).status_code, 422)
+        owner = self.client
+        self.client = self.browser()
+        self.assertEqual(self.client.get(review).status_code, 401)
+        self.assertEqual(self.client.patch(url, json=body).status_code, 401)
+        self.account(98, "other")
+        self.login()
+        self.assertEqual(self.client.patch(url, headers=self.headers, json=body).status_code, 404)
+        self.assertEqual(self.client.get(review).json(), dict(ratings=[], excluded=[]))
+        self.assertEqual(owner.get(review).json(), original)
+
     def test_multiple_projects_do_not_imply_tests(self):
         self.sign_in()
         self.project(1)

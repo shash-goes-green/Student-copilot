@@ -76,6 +76,7 @@ class Evidence(Base):
     sha = sa.Column(sa.String(40), nullable=False)
     line = sa.Column(sa.Integer, nullable=False)
     verified_blob = sa.Column(sa.String(40), nullable=False)
+    excluded = sa.Column(sa.Boolean, nullable=False, server_default=sa.false())
 
 
 class Task(Base):
@@ -131,6 +132,8 @@ def ready():
                AND to_regclass('public.user_target_roles') IS NOT NULL
                AND to_regclass('public.tasks') IS NOT NULL
                AND to_regclass('public.evidence') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema='public' AND table_name='evidence' AND column_name='excluded')
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='repos' AND column_name='analysis')
                AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')

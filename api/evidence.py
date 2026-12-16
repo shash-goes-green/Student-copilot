@@ -57,7 +57,7 @@ def reconcile(db, repo, prepared):
                 existing.add(fingerprint)
 
 
-def saved_routes(repo):
+def saved_routes(repo, *, include_excluded=False):
     return [dict(id=row.id, skill=row.skill, kind="route", path=row.path, sha=row.sha, line=row.line)
-            for row in repo.evidence if not is_test(row.path)
+            for row in repo.evidence if (include_excluded or not row.excluded) and not is_test(row.path)
             and (repo.file_index or {}).get(row.path) == row.verified_blob]

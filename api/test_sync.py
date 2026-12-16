@@ -271,6 +271,15 @@ class SyncTest(SignedInCase):
             rating, = self.client.get("/api/v1/skills").json()
             self.assertEqual(rating["level"], level)
 
+        url = "/api/v1/evidence/" + rating["evidence"][0]["id"]
+        self.assertEqual(self.client.patch(url, json={"excluded": True}, headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
+        self.assertEqual(self.saved_routes(), [])
+        self.run_job(snapshot("d", {})[:2], "repeat")
+        self.assertEqual(self.client.get("/api/v1/skills/review").json()["excluded"][0]["test"]["line"], 6)
+        self.assertEqual(self.client.patch(url, json={"excluded": False}, headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [rating])
+
     def test_original_route_survives_edits_and_retires_on_removal(self):
         base = b"import flask\napp = flask.Flask(__name__)\n"
         code = base + b"@app.get('/private_marker')\ndef home():\n    return 1"

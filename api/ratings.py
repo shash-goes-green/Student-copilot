@@ -1,16 +1,18 @@
 """Derive the signed-in student's current ratings from active route citations."""
 from collections import defaultdict
 from urllib.parse import quote
+from uuid import UUID
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy.orm import Session, joinedload
 
-from database import Repository, get_session
+from database import Evidence, Repository, User, get_session
 from evidence import saved_routes
 from identity import authenticated
 
-router = APIRouter(prefix="/api/v1/skills")
+router = APIRouter(prefix="/api/v1")
 SKILLS = {"fastapi": "FastAPI", "flask": "Flask"}
 
 
@@ -35,15 +37,16 @@ def support(db, owner):
     for repo in db.scalars(query).unique():
         if (repo.analysis or {}).get("fork") is not False:
             continue
-        fingerprints = {row.id: row.fingerprint for row in repo.evidence}
+        rows = {row.id: row for row in repo.evidence}
         links = repo.analysis.get("_test_links", {})
-        for item in saved_routes(repo):
+        for item in saved_routes(repo, include_excluded=True):
             if item["skill"] not in SKILLS:
                 continue
             path = quote(item["path"], safe="/")
             url = f"https://github.com/{repo.full_name}/blob/{item['sha']}/{path}#L{item['line']}"
             test = None
-            link = links.get(fingerprints[item["id"]])
+            row = rows[item["id"]]
+            link = links.get(row.fingerprint)
             if (link and link["app"] == item["path"] and repo.file_index.get(link["app"]) == link["app_blob"]
                     and repo.file_index.get(link["path"]) == link["blob"]):
                 test_path = quote(link["path"], safe="/")
@@ -51,14 +54,18 @@ def support(db, owner):
                             url=f"https://github.com/{repo.full_name}/blob/{link['sha']}/{test_path}#L{link['line']}")
             grouped[item["skill"]].append(dict(
                 **item, repo_id=repo.id, project=repo.full_name, lines=[item["line"]],
-                url=url, excluded=False, test=test))
+                url=url, excluded=row.excluded, test=test))
     return grouped
 
 
-@router.get("")
-def skills(auth=Depends(authenticated), db: Session = Depends(get_session)):
+def summarize(grouped):
     ratings = []
-    for slug, items in sorted(support(db, auth[0].user_id).items()):
+    excluded = []
+    for slug, citations in sorted(grouped.items()):
+        excluded.extend(item for item in citations if item["excluded"])
+        items = [item for item in citations if not item["excluded"]]
+        if not items:
+            continue
         projects = {item["repo_id"] for item in items}
         tested = {item["repo_id"] for item in items if item["test"]}
         level, confidence = rate(projects, tested=tested)
@@ -71,9 +78,39 @@ def skills(auth=Depends(authenticated), db: Session = Depends(get_session)):
                      f"across {len(projects)} {repos}. {tests} Independent review is pending.")
         ratings.append(dict(slug=slug, name=SKILLS[slug], level=level, confidence=confidence,
                             rationale=rationale, related=[], rule_version=2, evidence=items))
-    return ratings
+    return dict(ratings=ratings, excluded=excluded)
 
 
-@router.get("/{slug}/evidence")
+@router.get("/skills")
+def skills(auth=Depends(authenticated), db: Session = Depends(get_session)):
+    return summarize(support(db, auth[0].user_id))["ratings"]
+
+
+@router.get("/skills/review")
+def review(auth=Depends(authenticated), db: Session = Depends(get_session)):
+    return summarize(support(db, auth[0].user_id))
+
+
+@router.get("/skills/{slug}/evidence")
 def citations(slug: str, auth=Depends(authenticated), db: Session = Depends(get_session)):
     return support(db, auth[0].user_id).get(slug, [])
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    excluded: StrictBool
+
+
+@router.patch("/evidence/{evidence_id}")
+def decide(evidence_id: UUID, decision: Decision, auth=Depends(authenticated), db: Session = Depends(get_session)):
+    owner = auth[0].user_id
+    row = db.scalar(sa.select(Evidence).join(Repository).where(
+        Evidence.id == evidence_id, Repository.user_id == owner
+    ).with_for_update(of=Evidence))
+    if row is None:
+        raise HTTPException(404, "Evidence unavailable")
+    if row.excluded != decision.excluded:
+        row.excluded = decision.excluded
+        db.execute(sa.update(User).where(User.id == owner).values(evidence_version=User.evidence_version + 1))
+        db.commit()
+    return dict(id=evidence_id, excluded=decision.excluded)

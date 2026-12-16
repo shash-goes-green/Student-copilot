@@ -61,12 +61,14 @@ def support(db, owner):
 def summarize(grouped):
     ratings = []
     excluded = []
+    projects_by_skill = {}
     for slug, citations in sorted(grouped.items()):
         excluded.extend(item for item in citations if item["excluded"])
         items = [item for item in citations if not item["excluded"]]
         if not items:
             continue
         projects = {item["repo_id"] for item in items}
+        projects_by_skill[slug] = projects
         tested = {item["repo_id"] for item in items if item["test"]}
         level, confidence = rate(projects, tested=tested)
         routes = "route" if len(items) == 1 else "routes"
@@ -78,6 +80,11 @@ def summarize(grouped):
                      f"across {len(projects)} {repos}. {tests} Independent review is pending.")
         ratings.append(dict(slug=slug, name=SKILLS[slug], level=level, confidence=confidence,
                             rationale=rationale, related=[], rule_version=2, evidence=items))
+    # A connection describes shared work only. It never changes a level.
+    for rating in ratings:
+        slug = rating["slug"]
+        rating["related"] = sorted(other for other, projects in projects_by_skill.items()
+                                   if other != slug and projects_by_skill[slug] & projects)
     return dict(ratings=ratings, excluded=excluded)
 
 

@@ -42,6 +42,60 @@ class SyncTest(SignedInCase):
             self.assertEqual(fetch.call_count, len(responses))
         return self.client.get(status).json()
 
+    def sync_passport(self, files, authors):
+        """Supply GitHub responses while exercising real blob checks and attribution."""
+        from contextlib import nullcontext
+
+        replies = snapshot("a", {})
+        blobs = {}
+        for path, body in files.items():
+            digest = hashlib.sha1(f"blob {len(body)}\0".encode() + body, usedforsecurity=False).hexdigest()
+            blobs[digest] = body
+            replies[2][0]["tree"].append(dict(path=path, type="blob", sha=digest, size=len(body)))
+
+        def github(user, url, **params):
+            if "path" in params:
+                sha, author = authors[params["path"]]
+                return [dict(sha=sha*40, parents=[], author=dict(type="User", id=author))], False
+            return replies.pop(0)
+
+        def stream(method, url, **kwargs):
+            body = blobs[url.rsplit("/", 1)[1]]
+            return nullcontext(httpx.Response(200, stream=httpx.ByteStream(body), request=httpx.Request(method, url)))
+
+        task = self.submit().json()["task_id"]
+        with patch("sync.github", side_effect=github), patch("analysis.httpx.stream", side_effect=stream):
+            self.assertTrue(process_next(self.db))
+        self.assertEqual(self.client.get("/api/v1/tasks/" + task).json()["state"], "succeeded")
+        return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["analysis"]
+
+    def test_passport_team_project(self):
+        report = self.sync_passport({
+            "main.py": b"from fastapi import FastAPI\napp = FastAPI()\n@app.get('/me')\ndef me(): return 1",
+            "peer.py": b"import flask, redis\napp = flask.Flask(__name__)\n@app.get('/')\ndef home(): return 'ok'",
+            "requirements.txt": b"redis\nflask\nfastapi",
+        }, {"main.py": ("b", 42), "peer.py": ("c", 77)})
+        self.assertEqual({row["status"] for row in report["file_history"]}, {"self", "other"})
+        self.assertIn("Redis", report["sources"][0]["technologies"])
+        review = "/api/v1/skills/review"
+        passport = self.client.get(review).json()
+        rating, = passport["ratings"]
+        self.assertEqual((rating["slug"], rating["level"], rating["related"]), ("fastapi", 1, []))
+        item, = rating["evidence"]
+        self.assertEqual(item["url"], "https://github.com/student/demo/blob/" + "b"*40 + "/main.py#L3")
+        url = "/api/v1/evidence/" + item["id"]
+        for excluded in (True, False):
+            self.assertEqual(self.client.patch(url, headers=self.headers, json={"excluded": excluded}).status_code, 200)
+            updated = self.client.get(review).json()
+            self.assertEqual(updated["ratings"], [] if excluded else [rating])
+        self.assertEqual(self.client.delete("/api/v1/repos/" + str(self.repo["id"]), headers=self.headers).status_code, 204)
+        self.assertEqual(self.client.get(review).json(), {"ratings": [], "excluded": []})
+
+    def test_passport_manifest_only(self):
+        report = self.sync_passport({"requirements.txt": b"fastapi\nflask\nredis"}, {})
+        self.assertEqual(report["sources"][0]["technologies"], ["FastAPI", "Flask", "Redis"])
+        self.assertEqual(self.client.get("/api/v1/skills/review").json(), {"ratings": [], "excluded": []})
+
     def test_first_repeat_and_changes(self):
         initial = snapshot("a", {"app.py": "1", "old.txt": "2", ".env": "3", "node_modules/x": "4"})
         first = self.run_job(initial)

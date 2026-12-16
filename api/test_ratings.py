@@ -118,6 +118,38 @@ class RatingTest(SignedInCase):
         self.assertEqual(self.client.get(review).json(), dict(ratings=[], excluded=[]))
         self.assertEqual(owner.get(review).json(), original)
 
+    def test_related_requires_active_evidence_in_the_same_project(self):
+        self.sign_in()
+        rid = self.project(1)
+        self.project(2, skill="flask")
+        base = "/api/v1/skills"
+
+        def edges():
+            return {r["slug"]: r["related"] for r in self.client.get(base).json()}
+
+        separate = {"fastapi": [], "flask": []}
+        connected = {"fastapi": ["flask"], "flask": ["fastapi"]}
+        self.assertEqual(edges(), separate)
+        repo = self.db.get(Repository, rid)
+        repo.file_index = {**repo.file_index, "other.py": "d"*40}
+        for line in (4, 7):
+            self.db.add(Evidence(id=uuid4(), repo_id=rid, fingerprint=str(line)*64, skill="flask",
+                                 path="other.py", sha="e"*40, line=line, verified_blob="d"*40))
+        self.db.commit()
+        self.assertEqual(edges(), connected)
+        items = self.client.get(base + "/flask/evidence").json()
+        shared = [item for item in items if item["repo_id"] == str(rid)]
+        self.assertEqual(len(shared), 2)
+        for item, expected in zip(shared, [connected, separate]):
+            url = "/api/v1/evidence/" + item["id"]
+            self.assertEqual(self.client.patch(url, headers=self.headers, json={"excluded": True}).status_code, 200)
+            self.assertEqual(edges(), expected)
+        self.client.patch(url, headers=self.headers, json={"excluded": False})
+        self.assertEqual(edges(), connected)
+        repo.file_index = {**repo.file_index, "other.py": "0"*40}
+        self.db.commit()
+        self.assertEqual(edges(), separate)
+
     def test_multiple_projects_do_not_imply_tests(self):
         self.sign_in()
         self.project(1)

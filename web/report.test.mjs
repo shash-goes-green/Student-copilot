@@ -3,9 +3,35 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProjectReport, RatingList } from "./.next/report-test/projects.js";
+import { Passport } from "./.next/report-test/passport.js";
 
 const head = "a".repeat(40);
 const previous = "b".repeat(40);
+
+test("passport groups shared projects once, counts active routes and links to code and ratings", () => {
+  const route = { id: "a", repo_id: "1", project: "student/team", skill: "fastapi",
+    path: "main.py", line: 3, sha: head, url: "https://github.com/student/team/blob/" + head + "/main.py#L3" };
+  const check = { path: "test_main.py", line: 6, sha: previous,
+    url: "https://github.com/student/team/blob/" + previous + "/test_main.py#L6" };
+  const ratings = [
+    { slug: "fastapi", name: "FastAPI", related: ["flask"], evidence: [{ ...route, test: check },
+      { ...route, id: "b", line: 7, url: route.url.replace("L3", "L7") }] },
+    { slug: "flask", name: "Flask", related: ["fastapi"], evidence: [
+      { ...route, id: "c", skill: "flask", line: 9, url: route.url.replace("L3", "L9") }] },
+  ];
+  const html = renderToStaticMarkup(createElement(Passport, { ratings }));
+  assert.equal(html.match(/<strong>student\/team<\/strong>/g).length, 1);
+  for (const [name, count] of [["Projects", 1], ["Rated skills", 2], ["Routes", 3], ["Routes with tests", 1]]) {
+    assert.ok(html.includes("<dt>" + name + "</dt><dd>" + count + "</dd>"));
+  }
+  assert.ok(html.includes(route.url) && html.includes(check.url));
+  const cards = renderToStaticMarkup(createElement(RatingList, { ratings }));
+  for (const { slug } of ratings) {
+    assert.ok(html.includes('href="#rating-' + slug + '"'));
+    assert.ok(cards.includes('id="rating-' + slug + '"') && cards.includes('href="#rating-' + slug + '"'));
+  }
+  assert.equal(renderToStaticMarkup(createElement(Passport, { ratings: [] })), "");
+});
 function render(changes, history, saved = []) {
   const repo = {
     full_name: "sample/demo", head_sha: head, saved_evidence: saved,

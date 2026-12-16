@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Passport, skillNames, type Rating, type Contribution } from "./passport";
 
 const changeLabels = {
   detected: "Newly detected",
@@ -27,7 +28,6 @@ const codeLabels = {
   unavailable: "Comparison unavailable. Sync again to retry.",
 };
 
-const skillNames = { fastapi: "FastAPI", flask: "Flask" };
 type RouteEvidence = { skill: keyof typeof skillNames; kind: "route"; line: number };
 
 type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
@@ -172,20 +172,8 @@ function failure(response: Response) {
   }
 }
 
-type Citation = { path: string; sha: string; line: number; url: string };
-type Contribution = Citation & { id: string; project: string; skill: keyof typeof skillNames;
-  test?: Citation | null; excluded: boolean };
 type Review = { ratings: Rating[]; excluded: Contribution[] };
 type Controls = { busy: boolean; decide: (item: Contribution) => void };
-
-type Rating = {
-  slug: string;
-  name: string;
-  level: number;
-  confidence: string;
-  rationale: string;
-  evidence: Contribution[];
-};
 
 export function RatingList({ ratings, excluded = [], busy, decide }: Review & Controls) {
   function contribution(item: Contribution) {
@@ -207,13 +195,16 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
     {!ratings.length && (excluded.length ? <p>All current evidence is excluded.</p> :
       <p>Sync a project to check for FastAPI or Flask routes linked to you.
         Imports alone and forked repositories do not earn a rating.</p>)}
-    {ratings.map(rating => <article key={rating.slug} className="skill-rating">
+    {ratings.map(rating => <article key={rating.slug} id={"rating-" + rating.slug} tabIndex={-1} className="skill-rating">
     <div className="row">
       <h3>{rating.name}</h3>
       <strong>Level {rating.level} of 3</strong>
       <span>{rating.confidence} confidence</span>
     </div>
     <p>{rating.rationale}</p>
+    {rating.related?.length > 0 && <p>Also demonstrated in the same project
+      {rating.related.map(slug => <a className="related-skill" key={slug} href={"#rating-" + slug}>{skillNames[slug]}</a>)}
+    </p>}
     <details>
       <summary>View supporting code ({rating.evidence.length})</summary>
       <p>Incorrect attribution? Exclude the route and its linked test from your ratings.
@@ -247,9 +238,9 @@ function SkillRatings({ busy, decide, decision }: Controls & { decision: string 
     return () => controller.abort();
   }, [attempt]);
   return <section className="panel ratings" aria-labelledby="ratings-title">
-    <small>Developer skill passport</small>
+    <small>GitHub contributions</small>
     <div className="row">
-      <h2 id="ratings-title">Skill ratings</h2>
+      <h2 id="ratings-title">Developer skill passport</h2>
       <button className="quiet" disabled={busy || ratings === undefined} onClick={() => {
         setRatings(undefined);
         setAttempt(n => n + 1);
@@ -258,7 +249,11 @@ function SkillRatings({ busy, decide, decision }: Controls & { decision: string 
     {decision && <p role="status">{decision}</p>}
     {ratings === undefined ? <p role="status">Checking saved evidence…</p> :
       ratings === null ? <p role="alert">Couldn’t load ratings. Refresh ratings or sign in again.</p> :
-      <RatingList {...ratings} busy={busy} decide={decide} />}
+      <>
+        <Passport ratings={ratings.ratings} />
+        <h3>Skill ratings</h3>
+        <RatingList {...ratings} busy={busy} decide={decide} />
+      </>}
     <details className="rating-guide">
       <summary>How ratings work</summary>
       <p>Level 1 requires linked implementation. Level 2 requires your tests for that work.

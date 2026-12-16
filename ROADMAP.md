@@ -125,6 +125,12 @@ Link student-authored Python status assertions to active FastAPI and Flask route
 
 Students can privately exclude and restore a route with its linked test. The dashboard recomputes ratings through the API and keeps excluded citations available for review. Local tests covered ownership, repeat decisions, sync persistence and restoration using synthetic repositories. Disputes are self-service and do not notify GitHub or a reviewer.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49825357506) passed for Day 19 commit 52bc48e on main.
+
+## Phase 3 · Day 20 · Developer Skill Passport (M2)
+
+The dashboard groups active citations by project and skill, links to original code and shows related skills backed by work in a common project. Team and dependency-only fixtures passed locally on SQLite and PostgreSQL with simulated GitHub responses. The [demo](README.md#phase-3--day-20--developer-skill-passport-demo) covers inspection, exclusion and restoration. Personal ratings currently cover FastAPI and Flask. The student cohort evaluation remains separate.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

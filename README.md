@@ -4,7 +4,7 @@ The product name and tagline are undecided.
 
 An Indian engineering student can select GitHub projects, inspect evidence for each skill, find internships and fresher roles, and prepare an application they control.
 
-## First demo
+## Product vision
 Connect a team project. Imagine you wrote the FastAPI routes while a teammate configured Redis. Open FastAPI to inspect your commit. Redis should appear only as project context. A job requiring both should highlight the Redis evidence gap. Export a resume and check that it credits you only for the routes.
 
 ## Design baseline · 13 December 2026
@@ -317,6 +317,28 @@ Day 18 linked a route and a matching test to your account. A commit can still gi
 For example, start with three FastAPI projects, two with linked tests and one with only a route. Excluding each tested project’s only route in turn lowers Level 3 to 2 and then 1. Excluding the final route leaves the skill unrated. Restoring all three brings back Level 3 if the evidence is still current.
 
 [The dashboard](web/app/projects.tsx) sends the desired exclusion state. [The API](api/ratings.py) verifies ownership and saves the choice. It calculates ratings from the remaining evidence on the next read, so there is no waiting for a sync. [The worker](api/evidence.py) preserves the decision while the same route citation exists. Deleting the route or removing the project retires that citation. A new citation starts included.
+
+## Phase 3 · Day 20 · Developer Skill Passport demo
+
+Day 19 let you correct individual contributions. Day 20 puts those same contributions into a project map. The graph answers two questions. Which projects support my rating? Which other skills did I demonstrate in the same project?
+
+1. Sign in at [the dashboard](http://localhost:3000/dashboard). Under GitHub projects, select and sync a public, non-fork project with a supported FastAPI or Flask route you authored. A project with only dependencies should leave the passport empty.
+2. In **Developer skill passport**, compare the project and route totals. Three routes from one repository count as one project. A route with a matching test counts once in each route total.
+3. Under **Skill graph**, expand the route count beside a skill. Follow a file link to the original commit and line. A test link opens its own revision. The analyzer reads code without running the test.
+4. Select the skill name to jump to its level, confidence and rationale. When two skills share a project, the rating links to the other skill. Sharing a project adds no points.
+5. Open **View supporting code** and exclude a route. Its branch disappears if it was the last active route for that skill in the project. Restore it from **Excluded evidence**. The totals and links update with each decision.
+
+### Demonstrate attribution without a GitHub account
+
+With the local Docker stack running, use these simulated repositories for a repeatable demonstration.
+
+```powershell
+docker compose exec -T api python -m unittest -v test_sync.SyncTest.test_passport_team_project test_sync.SyncTest.test_passport_manifest_only test_ratings.RatingTest.test_related_requires_active_evidence_in_the_same_project
+```
+
+The team project credits the student's FastAPI route and links to line 3. The teammate's Flask route and Redis dependency remain project context. The second project lists all three packages and earns no rating. The last test shows how excluding the final shared route removes the connection while both skills still have evidence elsewhere.
+
+Follow the data from [repository sync](api/sync.py) through [rating rules](api/ratings.py) to [the graph](web/app/passport.tsx). The API compares sets of project IDs for each pair of skills. The dashboard groups active citations by project ID and then skill. This keeps the graph in sync with the same evidence used to calculate ratings.
 
 ## Git in this workspace
 

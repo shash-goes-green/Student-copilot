@@ -76,6 +76,10 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 3 · Day 20 · Passport connections
+
+GET /skills and GET /skills/review return a sorted array of distinct skill slugs in each rating's related field. Two skills are related when both have active evidence in at least one common repository for this account. Links are symmetric and never include the skill itself. Only eligible citations participate. Related skills do not affect level or confidence. The dashboard groups each rating's evidence by repo_id and uses project for display.
+
 ## Phase 3 · Day 19 · Evidence review
 
 PATCH /evidence/{id} accepts only a JSON boolean in the excluded field. Send the session cookie, Origin and X-CSRF-Token. Missing sessions return 401, invalid write protection returns 403, unknown or another account’s citations return 404 and invalid bodies return 422. Repeating the same decision leaves the evidence version unchanged. The write completes synchronously because ratings are computed on read.
@@ -84,7 +88,7 @@ GET /skills/review returns the active ratings and a separate list of excluded ci
 
 ## Phase 3 · Day 17 · Skill ratings
 
-GET /skills returns a list for the signed-in student. Each entry contains slug, name, level, confidence, rationale, rule_version, related and evidence. Rule version 1 derives ratings on demand from active FastAPI and Flask route citations in confirmed non-fork projects. Related skills are currently empty. A project synced before this feature needs another sync to populate `analysis.fork`.
+GET /skills returns a list for the signed-in student. Each entry contains slug, name, level, confidence, rationale, rule_version, related and evidence. Rule version 1 derives ratings on demand from active FastAPI and Flask route citations in confirmed non-fork projects. A project synced before this feature needs another sync to populate `analysis.fork`.
 
 GET /skills/{slug}/evidence returns citations for a skill. Each includes id, skill, repo_id, project, path, sha, line, lines, kind, url and excluded. The original GitHub line link is pinned to the author commit. The web proxy accepts fastapi and flask. Both endpoints require a session and return an empty list when no matching evidence exists.
 

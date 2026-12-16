@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0006_evidence and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0007_exclusions and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -304,6 +304,19 @@ def test_status():
 The six-file sample reserves room for implementation and tests when available. History covers up to two Python files, including one eligible `test_*.py` or `*_test.py` file. The detector handles new, undecorated, parameterless `test_` functions using FastAPI TestClient or Flask test_client and a direct status-code equality assertion. It skips fixtures, dynamic URLs, routers with unresolved prefixes and edits to existing tests. A new file needs a clear baseline, such as an initial commit or a head commit without file removals or a matching parent blob.
 
 Sync again after editing a project. The worker rechecks changed file versions, and removing the last matching test lowers the rating. It stores derived identifiers and citations without saving the test body. Run `docker compose exec -T api python -m unittest test_route_tests test_sync test_ratings` to repeat the simulated checks.
+
+## Phase 3 · Day 19 · Correct a skill attribution
+
+Day 18 linked a route and a matching test to your account. A commit can still give a misleading impression of who did the work. Day 19 lets you decide which contributions count.
+
+1. Open [the dashboard](http://localhost:3000/dashboard) and expand **View supporting code** under a rated skill.
+2. Check the route and test links. Each opens the original line on GitHub.
+3. Choose **Exclude from ratings** if the work was credited incorrectly. This removes the route and its linked test together. The decision stays private. GitHub history stays intact.
+4. Open **Excluded evidence** and choose **Restore to ratings** to reverse it. This list remains available even when the last rating disappears.
+
+For example, start with three FastAPI projects, two with linked tests and one with only a route. Excluding each tested project’s only route in turn lowers Level 3 to 2 and then 1. Excluding the final route leaves the skill unrated. Restoring all three brings back Level 3 if the evidence is still current.
+
+[The dashboard](web/app/projects.tsx) sends the desired exclusion state. [The API](api/ratings.py) verifies ownership and saves the choice. It calculates ratings from the remaining evidence on the next read, so there is no waiting for a sync. [The worker](api/evidence.py) preserves the decision while the same route citation exists. Deleting the route or removing the project retires that citation. A new citation starts included.
 
 ## Git in this workspace
 

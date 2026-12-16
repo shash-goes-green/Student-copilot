@@ -16,7 +16,8 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 |DELETE /repos/{id}|local repo UUID|204|
 |GET /skills|none|200 list of {slug,level,confidence,rationale,related}|
 |GET /skills/{slug}/evidence|none|200 list of {id,repo_id,path,sha,lines,url,kind,excluded}|
-|PATCH /evidence/{id}|{excluded}|202 {task_id}|
+|GET /skills/review|none|200 {ratings,excluded}|
+|PATCH /evidence/{id}|{excluded}|200 {id,excluded}|
 |POST /jobs|{description,source_url?}|202 {task_id} for private import|
 |GET /jobs|role?,location?,eligibility?|200 list of {id,title,employer,deadline,score,eligibility}|
 |GET /jobs/{id}|none|200 job plus requirements, source_url, apply_type, breakdown, gaps|
@@ -75,11 +76,17 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 3 · Day 19 · Evidence review
+
+PATCH /evidence/{id} accepts only a JSON boolean in the excluded field. Send the session cookie, Origin and X-CSRF-Token. Missing sessions return 401, invalid write protection returns 403, unknown or another account’s citations return 404 and invalid bodies return 422. Repeating the same decision leaves the evidence version unchanged. The write completes synchronously because ratings are computed on read.
+
+GET /skills/review returns the active ratings and a separate list of excluded citations from the same snapshot. GET /skills and repository saved_evidence omit excluded routes. GET /skills/{slug}/evidence includes current excluded citations for review. Exclusion covers the route and any linked test. Historical file changes remain visible.
+
 ## Phase 3 · Day 17 · Skill ratings
 
 GET /skills returns a list for the signed-in student. Each entry contains slug, name, level, confidence, rationale, rule_version, related and evidence. Rule version 1 derives ratings on demand from active FastAPI and Flask route citations in confirmed non-fork projects. Related skills are currently empty. A project synced before this feature needs another sync to populate `analysis.fork`.
 
-GET /skills/{slug}/evidence returns the same supporting citations for a skill. Each includes id, skill, repo_id, project, path, sha, line, lines, kind, url and excluded. The original GitHub line link is pinned to the author commit. Excluded is currently false. The web proxy accepts fastapi and flask. Both endpoints require a session and return an empty list when no matching evidence exists.
+GET /skills/{slug}/evidence returns citations for a skill. Each includes id, skill, repo_id, project, path, sha, line, lines, kind, url and excluded. The original GitHub line link is pinned to the author commit. The web proxy accepts fastapi and flask. Both endpoints require a session and return an empty list when no matching evidence exists.
 
 ## Phase 3 · Day 16 · Saved evidence
 

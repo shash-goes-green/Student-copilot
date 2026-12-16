@@ -119,6 +119,12 @@ Derive personal FastAPI and Flask ratings from active, student-linked route cita
 
 Link student-authored Python status assertions to active FastAPI and Flask route citations. Count distinct projects with a linked pair for Levels 2 and 3. The dashboard links both commits. Local checks simulated GitHub responses and covered attribution, mismatched requests, repeat syncs, route edits, test deletion and stale evidence. Live GitHub attribution and independent review remain unverified. Student code is never executed.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/49823436204) passed for Day 18 commit 82caee6 on main.
+
+## Phase 3 · Day 19 · Evidence review and disputes
+
+Students can privately exclude and restore a route with its linked test. The dashboard recomputes ratings through the API and keeps excluded citations available for review. Local tests covered ownership, repeat decisions, sync persistence and restoration using synthetic repositories. Disputes are self-service and do not notify GitHub or a reviewer.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

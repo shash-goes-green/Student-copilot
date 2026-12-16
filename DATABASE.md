@@ -51,4 +51,6 @@ erDiagram
 
 Migration 0006_evidence deletes citations when the owning repository is deleted. The worker updates the file index and evidence in one transaction. A citation is visible only while verified_blob matches the indexed file at its path.
 
-Planned work includes skill IDs, exclusions and ratings from active evidence by owner and skill. Index jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.
+Phase 3 · Day 19 migration 0007_exclusions adds evidence.excluded with a default of false for existing and new rows. A decision locks the owned citation and increments users.evidence_version in the same transaction only when the flag changes. Ratings use active evidence on read. Downgrading drops exclusion decisions.
+
+Planned work includes skill IDs. Index jobs(status,deadline), matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.

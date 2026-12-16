@@ -79,6 +79,46 @@ class Evidence(Base):
     excluded = sa.Column(sa.Boolean, nullable=False, server_default=sa.false())
 
 
+class Job(Base):
+    __tablename__ = "jobs"
+    __table_args__ = (
+        sa.CheckConstraint("status IN ('open','closed')", name="ck_job_status"),
+        sa.CheckConstraint("apply_type IN ('external','unknown')", name="ck_job_apply_type"),
+        sa.CheckConstraint("revision > 0", name="ck_job_revision"),
+        sa.Index("ix_jobs_status_deadline", "status", "deadline"),
+    )
+    id = sa.Column(sa.Uuid, primary_key=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    user_id = sa.Column(sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title = sa.Column(sa.Text, nullable=False)
+    employer = sa.Column(sa.Text, nullable=False)
+    location = sa.Column(sa.Text)
+    employment_type = sa.Column(sa.Text)
+    experience = sa.Column(sa.Text)
+    description = sa.Column(sa.Text, nullable=False)
+    eligibility = sa.Column(sa.JSON, nullable=False)
+    deadline = sa.Column(sa.DateTime(timezone=True))
+    status = sa.Column(sa.Text, nullable=False)
+    apply_type = sa.Column(sa.Text, nullable=False)
+    revision = sa.Column(sa.Integer, nullable=False, server_default="1")
+    sources = relationship("JobSource", lazy="selectin", order_by="JobSource.created_at")
+
+
+class JobSource(Base):
+    __tablename__ = "sources"
+    __table_args__ = (
+        sa.CheckConstraint("provider IN ('greenhouse','lever','manual')", name="ck_source_provider"),
+        sa.UniqueConstraint("provider", "external_key", name="uq_source_identity"),
+    )
+    id = sa.Column(sa.Uuid, primary_key=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+    job_id = sa.Column(sa.Uuid, sa.ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider = sa.Column(sa.Text, nullable=False)
+    external_key = sa.Column(sa.Text, nullable=False)
+    url = sa.Column(sa.Text)
+    last_seen = sa.Column(sa.DateTime(timezone=True), nullable=False)
+
+
 class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
@@ -132,6 +172,8 @@ def ready():
                AND to_regclass('public.user_target_roles') IS NOT NULL
                AND to_regclass('public.tasks') IS NOT NULL
                AND to_regclass('public.evidence') IS NOT NULL
+               AND to_regclass('public.jobs') IS NOT NULL
+               AND to_regclass('public.sources') IS NOT NULL
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='evidence' AND column_name='excluded')
                AND EXISTS (SELECT 1 FROM information_schema.columns

@@ -6,6 +6,7 @@ import test_identity
 import test_repositories
 import test_sync
 import test_ratings
+import test_jobs
 
 
 class TemporaryTables:
@@ -40,3 +41,15 @@ class PostgreSQLSyncTest(TemporaryTables, test_sync.SyncTest):
 
 class PostgreSQLRatingTest(TemporaryTables, test_ratings.RatingTest):
     pass
+
+
+class PostgreSQLJobTest(TemporaryTables, test_jobs.JobTest):
+    def setup_database(self):
+        super().setup_database()
+        conn = self.db.connection()
+        for name in ("jobs", "sources"):
+            conn.exec_driver_sql(f"CREATE TEMP TABLE {name} (LIKE public.{name} INCLUDING ALL) ON COMMIT DROP")
+        conn.exec_driver_sql("ALTER TABLE pg_temp.jobs ADD FOREIGN KEY (user_id) "
+                             "REFERENCES pg_temp.users(id) ON DELETE CASCADE")
+        conn.exec_driver_sql("ALTER TABLE pg_temp.sources ADD FOREIGN KEY (job_id) "
+                             "REFERENCES pg_temp.jobs(id) ON DELETE CASCADE")

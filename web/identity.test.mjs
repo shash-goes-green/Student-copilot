@@ -81,6 +81,15 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   await call("tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal(requests.at(-1).url, "/api/v1/tasks/01234567-89ab-cdef-0123-456789abcdef");
   assert.equal((await call("tasks/not-an-id")).status, 404);
+  await call("jobs?cursor=1&limit=10&role=Intern&location=Pune&user_id=other&selected=true");
+  assert.equal(requests.at(-1).url, "/api/v1/jobs?cursor=1&limit=10&role=Intern&location=Pune");
+  const job = "jobs/01234567-89ab-cdef-0123-456789abcdef";
+  await call(job + "?user_id=other", { headers: { cookie: "__Host-student=session" } });
+  assert.equal(requests.at(-1).url, "/api/v1/" + job);
+  assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");
+  assert.equal((await call("jobs/invalid")).status, 404);
+  assert.equal((await call("jobs", { method: "POST" })).status, 404);
+  assert.equal((await call(job, { method: "PATCH" })).status, 404);
   const evidence = "evidence/01234567-89ab-cdef-0123-456789abcdef";
   const body = JSON.stringify({excluded: true});
   await call(evidence + "?user_id=other", {method: "PATCH", body, headers: {

@@ -5,6 +5,7 @@ const routes: Record<string, string[]> = {
   "auth/github/callback": ["GET"],
   me: ["GET", "PATCH"],
   repos: ["GET"],
+  jobs: ["GET"],
   skills: ["GET"],
   "skills/review": ["GET"],
   "skills/fastapi/evidence": ["GET"],
@@ -18,15 +19,16 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const repositoryWrite =
     (request.method === "PUT" && /^repos\/[1-9]\d{0,18}$/.test(path)) ||
     (request.method === "DELETE" && /^repos\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path));
-  const taskRead = request.method === "GET" && /^tasks\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
+  const detailRead = request.method === "GET" && /^(tasks|jobs)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
   const decision = request.method === "PATCH" && /^evidence\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
-  if (!decision && !taskRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
+  if (!decision && !detailRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
     return new Response(null, { status: 404 });
   }
   const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");
   if (path === "auth/github/callback") url.search = request.nextUrl.search;
-  if (path === "repos") {
-    for (const key of ["cursor", "limit", "selected"]) {
+  if (path === "repos" || path === "jobs") {
+    const filters = path === "jobs" ? ["role", "location"] : ["selected"];
+    for (const key of ["cursor", "limit", ...filters]) {
       const value = request.nextUrl.searchParams.get(key);
       if (value !== null) url.searchParams.set(key, value);
     }

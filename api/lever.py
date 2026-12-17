@@ -62,7 +62,7 @@ def load(token, employer):
 
 
 def refresh(db):
-    return feeds.refresh(db, feeds.boards("LEVER_BOARDS"), load, logging.getLogger(__name__))
+    return feeds.refresh(db, feeds.boards("LEVER_BOARDS"), load, logging.getLogger(__name__), "lever")
 
 
 def run():

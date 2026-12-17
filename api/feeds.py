@@ -6,8 +6,10 @@ from html import unescape
 from html.parser import HTMLParser
 
 import httpx
+import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
+from database import JobSource
 from jobs import store_posting
 
 MAX_BYTES = 12 * 1024 * 1024
@@ -74,14 +76,19 @@ def read_json(url, params):
     return json.loads(body)
 
 
-def refresh(db, configured, load, log):
-    """Own one transaction per board. Absence is never proof of closure."""
+def refresh(db, configured, load, log, provider):
+    """Update board presence atomically without deleting historical jobs."""
     results = {}
     for token, employer in configured.items():
         try:
             items = list(load(token, employer))
             for item in items:
                 store_posting(db, item)
+            keys = [token + ":" + item.external_id for item in items]
+            db.execute(sa.update(JobSource).where(
+                JobSource.provider == provider,
+                JobSource.external_key.startswith(token + ":", autoescape=True),
+            ).values(listed=JobSource.external_key.in_(keys)).execution_options(synchronize_session="fetch"))
             db.commit()
             results[token] = len(items)
         except (httpx.HTTPError, ValueError, SQLAlchemyError, RecursionError) as error:

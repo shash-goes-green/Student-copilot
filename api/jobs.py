@@ -115,6 +115,8 @@ def group_duplicates(rows):
     aliases, uncertain, hidden = {}, set(), set()
     for group in groups.values():
         providers = [s.provider for job in group for s in job.sources]
+        if len(set(providers)) < 2:
+            continue
         if len(group) == 2 and sorted(providers) == ["greenhouse", "lever"]:
             first, second = group
             compatible = all(not a or not b or a == b for a, b in (

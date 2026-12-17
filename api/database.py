@@ -117,6 +117,7 @@ class JobSource(Base):
     external_key = sa.Column(sa.Text, nullable=False)
     url = sa.Column(sa.Text)
     last_seen = sa.Column(sa.DateTime(timezone=True), nullable=False)
+    listed = sa.Column(sa.Boolean, nullable=False, server_default=sa.false())
 
 
 class Task(Base):
@@ -174,6 +175,8 @@ def ready():
                AND to_regclass('public.evidence') IS NOT NULL
                AND to_regclass('public.jobs') IS NOT NULL
                AND to_regclass('public.sources') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema='public' AND table_name='sources' AND column_name='listed')
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='evidence' AND column_name='excluded')
                AND EXISTS (SELECT 1 FROM information_schema.columns

@@ -52,7 +52,7 @@ def refresh(db, configured):
     def load(token, employer):
         return postings(token, employer, download(token))
 
-    return feeds.refresh(db, configured, load, logging.getLogger(__name__))
+    return feeds.refresh(db, configured, load, logging.getLogger(__name__), "greenhouse")
 
 
 def run():

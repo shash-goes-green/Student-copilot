@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0008_jobs and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0009_board_presence and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -402,6 +402,26 @@ After signing in, open [all jobs](http://localhost:3000/api/v1/jobs?limit=100) o
 Imagine the same employer advertises a Pune internship on both boards. [The catalog](api/jobs.py) compares active public listings with matching employer, title and location. A single pair with matching description and compatible details appears once with both links. Several similar openings or different descriptions stay separate with `possible_duplicate` set to true. Private imports never participate.
 
 This grouping happens before pagination and preserves each source record. If one description changes, both jobs can reappear separately. Even an exact text match is a heuristic, so check the original links before applying. A listing missing from a later feed can remain visible until reconciled.
+
+## Phase 4 · Day 24 · Job discovery dashboard
+
+Day 23 combined the feeds. Day 24 adds a signed-in [job browser](http://localhost:3000/dashboard#openings) and a stricter rule for what appears there.
+
+1. Search by title and location, optionally choose an employer and source, then select **Search**. Clear restores all results. Location is a text match, so try both Bangalore and Bengaluru.
+2. Select **View details** to request the current record. Review the job description, any duplicate warning, the destination host and the last time the feed contained the listing. Escape closes the dialog.
+3. Follow the employer board link to check availability and apply yourself. The app never submits an application. LinkedIn and foundit open separate searches. They do not supply the cards.
+
+[The dashboard API](api/openings.py) requires an active public job from a configured employer board, a matching provider URL and posting ID, and a successful observation within 24 hours. Only the latest complete snapshot counts. A successful empty feed clears that board from the dashboard. Failed downloads preserve the prior snapshot until it ages out. Refresh results reads the database. The worker checks providers every six hours while running.
+
+After migration, earlier records stay hidden until refreshed. To refresh immediately after setup or a long shutdown, run the following in the project directory.
+
+```powershell
+docker compose up -d --build --wait
+docker compose exec -T worker python -m greenhouse
+docker compose exec -T worker python -m lever
+```
+
+The older /jobs catalog still includes history and private imports under its original access rules. Use /openings for dashboard results. A source check does not establish recruiter identity or guarantee hiring status. Confirm details on the company's careers page and never pay to apply.
 
 ## Git in this workspace
 

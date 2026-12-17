@@ -149,6 +149,12 @@ Read configured public boards every six hours and on demand. The first live Razo
 
 Imported 68 Lever postings from four employers. A second refresh preserved all IDs and revisions. The combined public query returned 93 records including 25 Greenhouse jobs. The live boards had different employers, so automated fixtures verified cross-provider grouping, uncertain matches, private isolation and separation after edits. Counts describe this run only.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50130658076) passed for Phase 4 Day 23 commit 7b7fb28 on main.
+
+## Phase 4 · Day 24 · Job discovery dashboard
+
+Added a responsive dashboard with filters, six results per page, details, board links, observation times and duplicate warnings. All five feeds refreshed with 93 qualifying listings during the live check. Browser scenarios used a synthetic profile and sample postings at 360, 768 and 1440 pixels. LinkedIn and foundit are external searches only.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

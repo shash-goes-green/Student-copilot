@@ -76,6 +76,12 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 4 · Day 24 · Dashboard openings
+
+GET /openings requires a session. It accepts role and location substrings, exact employer, provider (greenhouse or lever), cursor (one-based page) and limit (default 8, maximum 50). The dashboard requests six per page. It returns {items,total,employers,next_cursor}. Employer choices cover all eligible boards. Each source contains provider, url and last_seen in UTC. The source filter matches either link on grouped results.
+
+GET /openings/{id} rechecks board presence and freshness. It returns the card with description, experience and eligibility_criteria or 404 when unavailable. Both endpoints exclude private imports. The broader /jobs contract remains separate.
+
 ## Phase 4 · Day 23 · Cross-provider results
 
 GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grouping considers active public listings with the same case-insensitive employer, title and known location. For a single Greenhouse and Lever pair, descriptions must match after whitespace normalization, eligibility and deadlines must match, and specified experience and employment types must agree. Ambiguous candidates remain separate with possible_duplicate set to true.

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from database import Job, JobSource, get_session
 from identity import authenticated
+from job_signals import extract
 
 router = APIRouter(prefix="/api/v1/jobs")
 
@@ -26,6 +27,7 @@ class Posting(BaseModel):
     title: str = Field(min_length=1, max_length=240)
     location: str | None = Field(default=None, max_length=500)
     employment_type: str | None = Field(default=None, max_length=100)
+    workplace_type: str | None = Field(default=None, max_length=100)
     experience: str | None = Field(default=None, max_length=300)
     description: str = Field(min_length=1, max_length=100_000)
     eligibility: dict[str, str] = Field(default_factory=dict, max_length=30)
@@ -64,7 +66,8 @@ def store_posting(db: Session, posting: Posting, *, owner: UUID | None = None):
         scope = posting.board.lower()
     key = scope + ":" + posting.external_id
     url = str(posting.source_url) if posting.source_url else None
-    fields = posting.model_dump(exclude={"provider", "external_id", "board", "source_url"})
+    fields = posting.model_dump(exclude={"provider", "external_id", "board", "source_url", "workplace_type"})
+    fields["signals"] = extract(posting)
     fields.update(deadline=utc(posting.deadline), apply_type="external" if url else "unknown")
     now = datetime.now(timezone.utc)
     source = db.scalar(sa.select(JobSource).where(
@@ -119,7 +122,10 @@ def group_duplicates(rows):
             continue
         if len(group) == 2 and sorted(providers) == ["greenhouse", "lever"]:
             first, second = group
-            compatible = all(not a or not b or a == b for a, b in (
+            # Keep disagreements separate, but ignore casing in quoted evidence.
+            compatible = all((first.signals or {}).get(k) == (second.signals or {}).get(k)
+                             for k in ("stage", "workplace", "years", "warnings"))
+            compatible &= all(not a or not b or a == b for a, b in (
                 (first.employment_type, second.employment_type), (first.experience, second.experience)))
             if (compatible and first.deadline == second.deadline and first.eligibility == second.eligibility
                     and first.description.split() == second.description.split()):

@@ -50,6 +50,28 @@ class OpeningTest(SignedInCase):
         self.sync([])
         self.assertEqual(self.client.get(URL).json()["total"], 1)
 
+    def test_signals_are_filtered_and_compared_to_current_profile(self):
+        row = dict(post(1), text="Developer Intern", workplaceType="remote",
+                   descriptionPlain="Class of 2027. No experience required.")
+        with patch("feeds.read_json", return_value=[row]):
+            lever.refresh(self.db)
+        self.assertEqual(self.client.get(URL + "?stage=entry").json()["total"], 0)
+        self.assertEqual(self.client.get(URL + "?workplace=hybrid").json()["total"], 0)
+        self.assertEqual(self.client.get(URL + "?stage=invalid").status_code, 422)
+        path = URL + "?workplace=remote&stage=internship&year=2028"
+        for year, expected in ((2027, "listed"), (2028, "not_listed")):
+            self.db.scalar(sa.select(User)).grad_year = year
+            self.db.commit()
+            item, = self.client.get(path).json()["items"]
+            detail = self.client.get(URL + "/" + item["id"]).json()
+            self.assertEqual(item["signals"]["year_check"], expected)
+            self.assertEqual(item["signals"], detail["signals"])
+            self.assertEqual(item["eligibility"], "unknown")
+        with patch("feeds.read_json", return_value=[post(1)]):
+            lever.refresh(self.db)
+        self.assertEqual(self.client.get(path).json()["total"], 0)
+        self.assertEqual(self.client.get(URL).json()["items"][0]["signals"]["years"], [])
+
     def test_link_identity_staleness_and_privacy(self):
         self.sync([1])
         path = URL + "/" + self.client.get(URL).json()["items"][0]["id"]

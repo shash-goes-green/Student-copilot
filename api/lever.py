@@ -50,7 +50,7 @@ def load(token, employer):
             item = Posting(provider="lever", board=token, external_id=key, employer=employer,
                            title=row.get("text"), location=categories.get("location"),
                            employment_type=categories.get("commitment"), description=description(row),
-                           source_url=row.get("hostedUrl"))
+                           workplace_type=row.get("workplaceType"), source_url=row.get("hostedUrl"))
             link = item.source_url
             if (not link or link.scheme != "https" or link.host != "jobs.lever.co" or link.port != 443
                     or link.path.lower().rstrip("/") != f"/{token}/{key}"):

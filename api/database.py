@@ -97,6 +97,7 @@ class Job(Base):
     experience = sa.Column(sa.Text)
     description = sa.Column(sa.Text, nullable=False)
     eligibility = sa.Column(sa.JSON, nullable=False)
+    signals = sa.Column(sa.JSON)
     deadline = sa.Column(sa.DateTime(timezone=True))
     status = sa.Column(sa.Text, nullable=False)
     apply_type = sa.Column(sa.Text, nullable=False)
@@ -174,6 +175,8 @@ def ready():
                AND to_regclass('public.tasks') IS NOT NULL
                AND to_regclass('public.evidence') IS NOT NULL
                AND to_regclass('public.jobs') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema='public' AND table_name='jobs' AND column_name='signals')
                AND to_regclass('public.sources') IS NOT NULL
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='sources' AND column_name='listed')

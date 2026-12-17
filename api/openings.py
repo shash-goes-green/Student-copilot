@@ -7,7 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, defer, joinedload
 
-from database import Job, get_session
+from database import Job, User, get_session
+from job_signals import for_student
 from feeds import boards
 from identity import authenticated
 from jobs import active, group_duplicates, summary, utc
@@ -43,8 +44,13 @@ def catalog(db):
     return jobs, groups
 
 
-def card(job, aliases, uncertain):
+def graduation_year(auth=Depends(authenticated), db: Session = Depends(get_session)):
+    return db.get(User, auth[0].user_id).grad_year
+
+
+def card(job, aliases, uncertain, year):
     data = summary(job, aliases, uncertain)
+    data["signals"] = for_student(job.signals, year)
     sources = [job.sources[0]]
     if job.id in aliases:
         sources.append(aliases[job.id].sources[0])
@@ -57,7 +63,10 @@ def card(job, aliases, uncertain):
 def openings(role: str = Query("", max_length=240), location: str = Query("", max_length=500),
              employer: str = Query("", max_length=240), provider: Literal["greenhouse", "lever"] | None = None,
              cursor: int = Query(1, ge=1, le=1000000), limit: int = Query(8, ge=1, le=50),
-             db: Session = Depends(get_session)):
+             db: Session = Depends(get_session),
+             stage: Literal["internship", "entry"] | None = None,
+             workplace: Literal["remote", "hybrid", "onsite"] | None = None,
+             year: int | None = Depends(graduation_year)):
     jobs, (aliases, uncertain, hidden) = catalog(db)
     role = " ".join(role.casefold().split())
     location = " ".join(location.casefold().split())
@@ -67,7 +76,10 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
             continue
         if role not in job.title.casefold() or location not in (job.location or "").casefold():
             continue
-        item = card(job, aliases, uncertain)
+        signals = job.signals or {}
+        if (stage and signals.get("stage") != stage) or (workplace and signals.get("workplace") != workplace):
+            continue
+        item = card(job, aliases, uncertain, year)
         if not provider or any(link["provider"] == provider for link in item["sources"]):
             results.append(item)
     start = (cursor - 1) * limit
@@ -77,10 +89,10 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
 
 
 @router.get("/{job_id}")
-def opening(job_id: UUID, db: Session = Depends(get_session)):
+def opening(job_id: UUID, db: Session = Depends(get_session), year: int | None = Depends(graduation_year)):
     jobs, (aliases, uncertain, _) = catalog(db)
     for job in jobs:
         if job.id == job_id:
-            return dict(**card(job, aliases, uncertain), description=job.description,
+            return dict(**card(job, aliases, uncertain, year), description=job.description,
                         experience=job.experience, eligibility_criteria=job.eligibility)
     raise HTTPException(404, "Opening no longer available")

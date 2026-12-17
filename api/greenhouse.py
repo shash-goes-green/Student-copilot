@@ -1,68 +1,16 @@
 """Read configured public Greenhouse boards. No application submissions."""
 import json
 import logging
-import os
-import re
-from html import unescape
-from html.parser import HTMLParser
 
-import httpx
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import feeds
 from database import engine
-from jobs import Posting, store_posting
-
-MAX_BYTES = 12 * 1024 * 1024
-TOKEN = re.compile(r"[a-z0-9][a-z0-9_-]{0,99}")
-log = logging.getLogger(__name__)
+from jobs import Posting
 
 
 def boards():
-    configured = {}
-    for entry in os.getenv("GREENHOUSE_BOARDS", "").split(";"):
-        if not entry.strip():
-            continue
-        token, _, employer = entry.partition("=")
-        token, employer = token.strip().lower(), employer.strip()
-        if not TOKEN.fullmatch(token) or not 1 <= len(employer) <= 240 or token in configured:
-            raise ValueError("Invalid Greenhouse configuration")
-        configured[token] = employer
-    return configured
-
-
-class Description(HTMLParser):
-    """Collect visible text only. Consumers must still render it as plain text."""
-    def __init__(self):
-        super().__init__()
-        self.hidden = False
-        self.parts = []
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self.hidden = True
-        elif tag in ("br", "p", "li", "div", "h1", "h2", "h3", "h4", "tr"):
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style"):
-            self.hidden = False
-        elif tag in ("p", "li", "div", "h1", "h2", "h3", "h4", "tr"):
-            self.parts.append("\n")
-
-    def handle_data(self, data):
-        if not self.hidden:
-            self.parts.append(data)
-
-
-def plain_text(content):
-    if not isinstance(content, str):
-        raise ValueError("Missing content")
-    parser = Description()
-    parser.feed(unescape(content))
-    parser.close()
-    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
-    return "\n".join(line for line in lines if line)
+    return feeds.boards("GREENHOUSE_BOARDS")
 
 
 def postings(token, employer, payload):
@@ -87,44 +35,24 @@ def postings(token, employer, payload):
         item = Posting(provider="greenhouse", board=token, employer=employer,
                        external_id=str(post_id), title=row.get("title"),
                        location=(location or {}).get("name"), source_url=row.get("absolute_url"),
-                       description=plain_text(row.get("content")))
+                       description=feeds.plain_text(row.get("content")))
         if not item.source_url or item.source_url.scheme != "https":
             raise ValueError("Missing secure posting link")
         yield item
 
 
 def download(token):
-    if not TOKEN.fullmatch(token):
+    if not feeds.TOKEN.fullmatch(token):
         raise ValueError("Invalid board token")
     url = f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs"
-    with httpx.stream("GET", url, params={"content": "true"}, follow_redirects=False,
-                      headers={"Accept": "application/json", "Accept-Encoding": "identity"},
-                      timeout=15) as response:
-        response.raise_for_status()
-        body = bytearray()
-        for chunk in response.iter_bytes(chunk_size=65536):
-            if len(body) + len(chunk) > MAX_BYTES:
-                raise ValueError("Board exceeds size limit")
-            body.extend(chunk)
-    return json.loads(body)
+    return feeds.read_json(url, {"content": "true"})
 
 
 def refresh(db, configured):
-    """Own one transaction per board. Absence is never proof of closure."""
-    results = {}
-    for token, employer in configured.items():
-        try:
-            items = list(postings(token, employer, download(token)))
-            for item in items:
-                store_posting(db, item)
-            db.commit()
-            results[token] = len(items)
-        except (httpx.HTTPError, ValueError, SQLAlchemyError, RecursionError) as error:
-            db.rollback()
-            # Validation and database messages can contain whole job descriptions.
-            log.warning("Greenhouse refresh failed (%s)", type(error).__name__)
-            results[token] = None
-    return results
+    def load(token, employer):
+        return postings(token, employer, download(token))
+
+    return feeds.refresh(db, configured, load, logging.getLogger(__name__))
 
 
 def run():

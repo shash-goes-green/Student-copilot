@@ -6,6 +6,7 @@ from unittest.mock import patch
 import httpx
 import sqlalchemy as sa
 
+import feeds
 import greenhouse
 from database import Job, JobSource
 from test_identity import SignedInCase
@@ -66,14 +67,14 @@ class GreenhouseTest(SignedInCase):
         self.sync(feed(1))
         changed = feed(1, 2)
         changed["jobs"][0]["title"] = "Discard me"
-        store = greenhouse.store_posting
+        store = feeds.store_posting
 
         def fail_second(db, item):
             if item.external_id == "2":
                 raise sa.exc.SQLAlchemyError("abort")
             return store(db, item)
 
-        with patch("greenhouse.store_posting", side_effect=fail_second), self.assertLogs("greenhouse", "WARNING"):
+        with patch("feeds.store_posting", side_effect=fail_second), self.assertLogs("greenhouse", "WARNING"):
             self.assertIsNone(self.sync(changed))
         self.assertEqual(self.db.scalars(sa.select(Job.title)).all(), ["Developer 1"])
 
@@ -86,14 +87,14 @@ class FetchTest(unittest.TestCase):
             with patch.dict(os.environ, GREENHOUSE_BOARDS=bad), self.assertRaises(ValueError):
                 greenhouse.boards()
         url = "https://boards-api.greenhouse.io/v1/boards/demo/jobs"
-        with patch("greenhouse.httpx.stream") as stream:
+        with patch("feeds.httpx.stream") as stream:
             with self.assertRaises(ValueError):
                 greenhouse.download("../../bad")
             stream.assert_not_called()
             for status, error in [(302, httpx.HTTPStatusError), (429, httpx.HTTPStatusError), (200, ValueError)]:
                 stream.return_value = nullcontext(httpx.Response(status, request=httpx.Request("GET", url),
                                                                  content=b"{}"))
-                with patch("greenhouse.MAX_BYTES", 1), self.assertRaises(error):
+                with patch("feeds.MAX_BYTES", 1), self.assertRaises(error):
                     greenhouse.download("demo")
             self.assertEqual(stream.call_args.args, ("GET", url))
             self.assertFalse(stream.call_args.kwargs["follow_redirects"])

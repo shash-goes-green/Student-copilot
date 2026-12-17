@@ -20,6 +20,23 @@ p { margin: 8px 0 0; color: #4b615a; }
 .dashboard-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; }
 .dashboard-links a { text-underline-offset: 4px; }
 .job-browser { margin-bottom: 22px; }
+.imports { margin-bottom: 18px; }
+.imports summary { color: #155844; font-weight: 650; cursor: pointer; }
+.imports > summary { font-size: 1.15rem; letter-spacing: -.02em; }
+.import-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 22px; }
+.import-grid form, .import-grid section { min-width: 0; }
+.import-grid label { display: block; margin-top: 14px; }
+.import-grid details { margin: 16px 0; }
+.import-grid textarea { resize: vertical; font: inherit; font-weight: normal; display: block; width: 100%; padding: 12px; border: 1px solid #99ada3; border-radius: 8px; margin-top: 6px; color: inherit; }
+.import-grid section { background: #f5f7f2; border-radius: 14px; padding: 16px; }
+.import-grid h3 { margin: 0; }
+.import-grid .row { flex-wrap: wrap; }
+.saved-import { display: grid; width: 100%; text-align: left; background: white; padding: 12px; gap: 3px; margin: 10px 0; border-radius: 10px; overflow-wrap: anywhere; border: 1px solid #d5ded5; }
+.saved-import:hover { border-color: #155844; }
+.saved-import span { font-size: .88rem; font-weight: normal; color: #4b615a; }
+.saved-import .job-warning, .delete-import button:first-of-type { color: #8c3606; font-weight: 600; }
+.delete-import button + button { margin-left: 12px; }
+@media (max-width: 740px) { .import-grid { grid-template-columns: minmax(0, 1fr); } }
 .job-browser .row { flex-wrap: wrap; }
 .job-browser form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 12px; margin-top: 20px; }
 .job-hint { font-size: .88rem; }

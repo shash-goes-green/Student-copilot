@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 const providers = { greenhouse: "Greenhouse", lever: "Lever" };
 const stages = { internship: "Internship", entry: "Fresher / entry level" };
 const modes = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
-type Signals = {
+export type Signals = {
   stage: keyof typeof stages | null; stage_text?: string; workplace: keyof typeof modes | null;
   experience: string[]; graduation_text: string[]; year_check: "listed" | "not_listed" | "unknown";
   warnings: { payment?: string; credentials?: string };
@@ -22,7 +22,7 @@ type Page = { items: Job[]; total: number; employers: string[]; next_cursor: num
 const root = "/api/v1/openings";
 const size = 6;
 
-function date(value: string) {
+export function date(value: string) {
   return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
@@ -34,7 +34,7 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json();
 }
 
-function useRead<T>(path: string) {
+export function useRead<T>(path: string) {
   const [state, setState] = useState<{ path: string; data?: T; error?: string }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -54,7 +54,7 @@ function useRead<T>(path: string) {
   } };
 }
 
-function Requirements({ signals, details }: { signals: Signals; details: boolean }) {
+export function Requirements({ signals, details }: { signals: Signals; details: boolean }) {
   const { stage, workplace, experience, graduation_text, year_check, warnings } = signals;
   return <>
     {(stage || workplace) && <div className="job-tags">

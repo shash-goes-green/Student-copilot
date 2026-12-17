@@ -88,7 +88,22 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   assert.equal(requests.at(-1).url, "/api/v1/" + job);
   assert.equal(requests.at(-1).headers.cookie, "__Host-student=session");
   assert.equal((await call("jobs/invalid")).status, 404);
-  assert.equal((await call("jobs", { method: "POST" })).status, 404);
+  const paste = JSON.stringify({description: "Private trainee role"});
+  await call("jobs?user_id=other", {method: "POST", body: paste, headers: {
+    "content-type": "application/json", "x-csrf-token": "demo", "idempotency-key": "save-1",
+    origin: "http://localhost:3000", cookie: "__Host-student=session"
+  }});
+  assert.equal(requests.at(-1).url, "/api/v1/jobs");
+  assert.equal(requests.at(-1).body, paste);
+  assert.equal(requests.at(-1).headers["idempotency-key"], "save-1");
+  await call("imports?cursor=2&limit=6&role=private&user_id=other");
+  assert.equal(requests.at(-1).url, "/api/v1/imports?cursor=2&limit=6");
+  const imported = job.replace("jobs/", "imports/");
+  await call(imported, {method: "DELETE", headers: {"x-csrf-token": "demo"}});
+  assert.equal(requests.at(-1).method, "DELETE");
+  assert.equal(requests.at(-1).headers["x-csrf-token"], "demo");
+  assert.equal((await call(job, {method:"DELETE"})).status, 404);
+  assert.equal((await call("imports/not-an-id", {method:"DELETE"})).status, 404);
   assert.equal((await call(job, { method: "PATCH" })).status, 404);
   await call("openings?role=Intern&location=Pune&employer=Team&provider=lever&stage=internship&workplace=remote&year=2030&user_id=other");
   assert.equal(requests.at(-1).url, "/api/v1/openings?role=Intern&location=Pune&employer=Team&provider=lever&stage=internship&workplace=remote");

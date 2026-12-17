@@ -5,6 +5,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ProjectReport, RatingList } from "./.next/report-test/projects.js";
 import { Passport } from "./.next/report-test/passport.js";
 import { JobCard, JobDetails } from "./.next/report-test/openings.js";
+import { PrivateDetails } from "./.next/report-test/imports.js";
+
+test("pasted jobs stay unverified, render safe text and label expired deadlines", () => {
+  const job = {title: "Trainee", employer: "Example", source_url: "https://example.org/jobs/1",
+    deadline: "2020-01-01T00:00:00Z", description: "<script>unsafe()</script>",
+    signals: {experience: [], graduation_text: [], warnings: {payment: "Pay a registration fee"}}};
+  const html = renderToStaticMarkup(createElement(PrivateDetails, {job}));
+  assert.match(html, /Private import · Unverified/);
+  assert.match(html, /Deadline passed/);
+  assert.match(html, /Open example.org/);
+  assert.match(html, /Pay a registration fee/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>|View &amp; apply/);
+  job.source_url = null;
+  assert.doesNotMatch(renderToStaticMarkup(createElement(PrivateDetails, {job})), /href=/);
+});
 
 test("job cards show source freshness and warn about possible duplicates", () => {
   const job = { title: "Engineer", employer: "Team", possible_duplicate: true,

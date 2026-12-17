@@ -5,7 +5,8 @@ const routes: Record<string, string[]> = {
   "auth/github/callback": ["GET"],
   me: ["GET", "PATCH"],
   repos: ["GET"],
-  jobs: ["GET"],
+  jobs: ["GET", "POST"],
+  imports: ["GET"],
   openings: ["GET"],
   skills: ["GET"],
   "skills/review": ["GET"],
@@ -20,16 +21,17 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const repositoryWrite =
     (request.method === "PUT" && /^repos\/[1-9]\d{0,18}$/.test(path)) ||
     (request.method === "DELETE" && /^repos\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path));
-  const detailRead = request.method === "GET" && /^(tasks|jobs|openings)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
+  const detailRead = request.method === "GET" && /^(tasks|jobs|openings|imports)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
+  const removeImport = request.method === "DELETE" && /^imports\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
   const decision = request.method === "PATCH" && /^evidence\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path);
-  if (!decision && !detailRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
+  if (!removeImport && !decision && !detailRead && !repositoryWrite && (!Object.hasOwn(routes, path) || !routes[path].includes(request.method))) {
     return new Response(null, { status: 404 });
   }
   const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");
   if (path === "auth/github/callback") url.search = request.nextUrl.search;
-  if (path === "repos" || path === "jobs" || path === "openings") {
+  if (request.method === "GET" && ["repos", "jobs", "openings", "imports"].includes(path)) {
     const filters = path === "openings" ? ["role", "location", "employer", "provider", "stage", "workplace"] :
-      path === "jobs" ? ["role", "location"] : ["selected"];
+      path === "jobs" ? ["role", "location"] : path === "repos" ? ["selected"] : [];
     for (const key of ["cursor", "limit", ...filters]) {
       const value = request.nextUrl.searchParams.get(key);
       if (value !== null) url.searchParams.set(key, value);
@@ -50,7 +52,8 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
     result = await fetch(url, {
       method: request.method, headers, redirect: "manual", cache: "no-store",
       signal: AbortSignal.timeout(20000),
-      body: path === "sync" || ["PATCH", "PUT"].includes(request.method) ? await request.text() : undefined,
+      body: path === "sync" || (path === "jobs" && request.method === "POST") ||
+        ["PATCH", "PUT"].includes(request.method) ? await request.text() : undefined,
     });
   } catch {
     result = new Response(null, { status: 502 });

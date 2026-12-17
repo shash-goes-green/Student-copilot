@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { profileComplete, profileFields } from "./profile.mjs";
 import Projects from "./projects";
 import Openings from "./openings";
+import Imports from "./imports";
 import RolePicker, { type RoleOption } from "./role-picker";
 
 type Profile = {
@@ -127,6 +128,7 @@ export default function Account() {
     </section>
     <p role="status">{message}</p>
 
+    {dashboard && student && <Imports csrf={student.csrf_token} />}
     {dashboard && <Openings />}
     {student && (dashboard ?
       <section className="panel" id="profile">

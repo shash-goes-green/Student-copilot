@@ -43,6 +43,7 @@ services:
     environment:
       <<: *db_env
       GREENHOUSE_BOARDS: "${GREENHOUSE_BOARDS-razorpaysoftwareprivatelimited=Razorpay Software Private Limited}"
+      LEVER_BOARDS: "${LEVER_BOARDS-cred=CRED;zeta=Zeta;fampay=Fam;smarsh=Smarsh}"
     depends_on:
       api:
         condition: service_healthy

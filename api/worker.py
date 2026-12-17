@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from database import engine
 import greenhouse
+import lever
 from sync import process_next
 
 app = Celery("student", broker="redis://redis:6379/0")
@@ -15,6 +16,7 @@ app.conf.update(
         "check-sync-queue": {"task": "sync.next", "schedule": 3.0, "options": {"expires": 6}},
         "refresh-greenhouse": {"task": "jobs.greenhouse", "schedule": 6 * 3600,
                                "options": {"expires": 3600}},
+        "refresh-lever": {"task": "jobs.lever", "schedule": 6 * 3600, "options": {"expires": 3600}},
     },
 )
 
@@ -28,3 +30,8 @@ def check_queue():
 @app.task(name="jobs.greenhouse")
 def refresh_greenhouse():
     greenhouse.run()
+
+
+@app.task(name="jobs.lever")
+def refresh_lever():
+    lever.run()

@@ -362,6 +362,27 @@ Run the [sample scenarios](api/test_jobs.py) on temporary PostgreSQL tables with
 docker compose exec -T api python -m unittest -v postgres_identity.PostgreSQLJobTest
 ```
 
+## Phase 4 · Day 22 · Greenhouse job discovery
+
+Day 21 provided shared storage. Day 22 supplies real openings from the [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html#list-jobs). The local worker defaults to [Razorpay Software Private Limited](https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited). Only configured public boards are read. No student information, application or API key is sent to Greenhouse.
+
+1. Start the stack and run the first refresh with the commands below. The six-hour timer starts with the worker. The local timer resets when the worker container is recreated.
+2. Sign in and open [all active jobs](http://localhost:3000/api/v1/jobs?limit=100) or [Bengaluru jobs](http://localhost:3000/api/v1/jobs?location=Bengaluru&limit=100). These are JSON responses. The dashboard job browser is future work.
+3. Look at a listing's sources and open its original employer link to verify availability. The catalog includes all seniority levels. A listing does not imply eligibility.
+
+```powershell
+docker compose up -d --build --wait
+docker compose exec -T worker python -m greenhouse
+```
+
+The command prints the number of accepted posts per board, including unchanged posts. A null count means that board failed and the command returns a nonzero exit code. Run it again to retry. The next scheduled refresh also retries configured boards.
+
+To choose boards, set `GREENHOUSE_BOARDS` in the local ignored .env file. Use semicolon-separated `token=Employer name` entries for permitted boards. Omitting the variable selects the default. Set it to an empty string to disable new imports. Apply changes with `docker compose up -d --no-deps worker`. Removing a board from configuration leaves previously saved jobs in place.
+
+The [importer](api/greenhouse.py) requests published postings with descriptions, converts HTML to plain text and skips general prospect pools. Each board saves in one database transaction. Repeating an unchanged posting updates its last-seen time. Timeouts, invalid records and incomplete responses leave that board's prior data intact. Missing posts alone do not close jobs, so some listings may stay visible after removal. This version does not infer deadlines, experience or eligibility from prose.
+
+Run the [offline scenarios](api/test_greenhouse.py) with `docker compose exec -T api python -m unittest -v test_greenhouse postgres_identity.PostgreSQLGreenhouseTest`.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

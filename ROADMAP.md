@@ -137,6 +137,12 @@ The dashboard groups active citations by project and skill, links to original co
 
 Store complete job snapshots with provider identities, private ownership and revision tracking. Signed-in students can query active jobs by title and location through the API. SQLite and PostgreSQL tests use synthetic records. Live feed adapters, manual input, cross-provider duplicate review and the discovery interface remain ahead.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50122900803) passed for Phase 4 Day 21 commit 7771652 on main.
+
+## Phase 4 · Day 22 · Greenhouse integration
+
+Read configured public boards every six hours and on demand. The first live Razorpay import saved 25 shared jobs. A second refresh kept all 25 IDs and revisions and advanced every last-seen timestamp. This is a snapshot count, not a guaranteed inventory. Offline tests cover repeat imports, edits, malformed responses, timeouts, board isolation and rollback. Lever, cross-provider duplicate review, stale listing reconciliation and the job browser remain ahead.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

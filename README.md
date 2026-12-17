@@ -383,6 +383,26 @@ The [importer](api/greenhouse.py) requests published postings with descriptions,
 
 Run the [offline scenarios](api/test_greenhouse.py) with `docker compose exec -T api python -m unittest -v test_greenhouse postgres_identity.PostgreSQLGreenhouseTest`.
 
+## Phase 4 · Day 23 · Lever and shared job discovery
+
+Day 22 connected Greenhouse. Day 23 adds [Lever's public Postings API](https://github.com/lever/postings-api) to the same job list. [The adapter](api/lever.py) reads up to 50 postings per page on the global endpoint, validates the hosted links and keeps job descriptions, lists and closing text. [Shared feed code](api/feeds.py) saves a board only after all its pages succeed. A repeated post ID or failed later page cancels that board's refresh.
+
+The worker refreshes both providers every six hours while running. The default Lever sites are [CRED](https://jobs.lever.co/cred), [Zeta](https://jobs.lever.co/zeta), [Fam](https://jobs.lever.co/fampay) and [Smarsh](https://jobs.lever.co/smarsh). To override them, set `LEVER_BOARDS` in the local ignored .env file. Use entries like `cred=CRED;fampay=Fam` or an empty value to disable new Lever imports. Use the same employer label on both providers for a shared employer.
+
+```powershell
+docker compose up -d --build --wait
+docker compose exec -T worker python -m lever
+docker compose exec -T api python -m unittest test_lever test_jobs postgres_identity.PostgreSQLLeverTest postgres_identity.PostgreSQLJobTest
+```
+
+After signing in, open [all jobs](http://localhost:3000/api/v1/jobs?limit=100) or [Bengaluru jobs](http://localhost:3000/api/v1/jobs?location=Bengaluru&limit=100). The JSON includes all seniority levels. Locations are employer labels, so searching Bengaluru does not include Bangalore.
+
+### Why two sources can appear under one result
+
+Imagine the same employer advertises a Pune internship on both boards. [The catalog](api/jobs.py) compares active public listings with matching employer, title and location. A single pair with matching description and compatible details appears once with both links. Several similar openings or different descriptions stay separate with `possible_duplicate` set to true. Private imports never participate.
+
+This grouping happens before pagination and preserves each source record. If one description changes, both jobs can reappear separately. Even an exact text match is a heuristic, so check the original links before applying. A listing missing from a later feed can remain visible until reconciled.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

@@ -76,6 +76,12 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 4 · Day 23 · Cross-provider results
+
+GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grouping considers active public listings with the same case-insensitive employer, title and known location. For a single Greenhouse and Lever pair, descriptions must match after whitespace normalization, eligibility and deadlines must match, and specified experience and employment types must agree. Ambiguous candidates remain separate with possible_duplicate set to true.
+
+The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
+
 ## Phase 4 · Day 21 · Active job reads
 
 The contract table above includes future routes. Today GET /jobs supports role (title substring), location (substring), cursor (one-based page) and limit (1–100, default 20). It returns {items,next_cursor} ordered newest first with a UUID tie-breaker. Items include id, title, employer, location, employment_type, deadline, sources [{provider,url}], revision, eligibility ("unknown") and score (null).

@@ -21,7 +21,15 @@ p { margin: 8px 0 0; color: #4b615a; }
 .dashboard-links a { text-underline-offset: 4px; }
 .job-browser { margin-bottom: 22px; }
 .job-browser .row { flex-wrap: wrap; }
-.job-browser form { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr auto auto; align-items: end; gap: 12px; margin-top: 20px; }
+.job-browser form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 12px; margin-top: 20px; }
+.job-hint { font-size: .88rem; }
+.job-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.job-tags span { background: #d9ecd1; color: #154c38; font-size: .86rem; font-weight: 600; padding: 4px 10px; border-radius: 14px; }
+.job-tags span:last-child { background: #e1ecf3; color: #224868; }
+.job-requirements { margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #f5f7f2; }
+.job-requirements h4 { margin: 0; }
+.job-risk { border-left: 4px solid #a44100; margin-top: 14px; background: #fff0de; padding: 12px; font-size: .94rem; }
+.job-risk, .job-risk p { color: #702f0c; }
 .job-browser label { min-width: 0; font-size: .92rem; }
 .job-browser select, .job-browser input { display: block; width: 100%; margin-top: 6px; font: 400 1rem system-ui; color: inherit; background: white; border: 1px solid #99ada3; border-radius: 9px; height: 46px; padding: 8px; }
 .job-browser form button { height: 46px; padding: 0 12px; }

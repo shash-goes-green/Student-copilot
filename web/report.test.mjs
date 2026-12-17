@@ -27,6 +27,27 @@ test("details escape employer text and identify external links", () => {
   assert.match(html, /noopener noreferrer/);
 });
 
+test("student clues show requirements without claiming eligibility", () => {
+  const job = { title: "Engineer", employer: "Team", description: "Example", sources: [],
+    signals: {stage: "entry", stage_text: "Freshers welcome", workplace: "hybrid",
+      experience: ["0–2 years of experience"], graduation_text: ["Class of 2027"],
+      year_check: "not_listed", warnings: {payment: "pay a registration fee", credentials: "share your OTP"}} };
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /Fresher \/ entry level/);
+  assert.match(html, /Hybrid/);
+  assert.match(html, /Freshers welcome/);
+  assert.match(html, /0–2 years of experience/);
+  assert.match(html, /Class of 2027/);
+  assert.match(html, /graduation year differs/);
+  assert.match(html, /pay a registration fee/);
+  assert.match(html, /share your OTP/);
+  assert.doesNotMatch(html, /You are eligible/);
+  job.signals.year_check = "unknown";
+  job.signals.warnings = {};
+  const card = renderToStaticMarkup(createElement(JobCard, {job}));
+  assert.doesNotMatch(card, /graduation year differs|Pause before applying/);
+});
+
 const head = "a".repeat(40);
 const previous = "b".repeat(40);
 

@@ -3,11 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 
 const providers = { greenhouse: "Greenhouse", lever: "Lever" };
+const stages = { internship: "Internship", entry: "Fresher / entry level" };
+const modes = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
+type Signals = {
+  stage: keyof typeof stages | null; stage_text?: string; workplace: keyof typeof modes | null;
+  experience: string[]; graduation_text: string[]; year_check: "listed" | "not_listed" | "unknown";
+  warnings: { payment?: string; credentials?: string };
+};
 type Source = { provider: keyof typeof providers; url: string; last_seen: string };
 type Job = {
   id: string; title: string; employer: string; location: string | null;
   employment_type: string | null; deadline: string | null; possible_duplicate: boolean;
   sources: Source[];
+  signals?: Signals;
 };
 type Details = Job & { description: string; experience: string | null };
 type Page = { items: Job[]; total: number; employers: string[]; next_cursor: number | null };
@@ -46,11 +54,38 @@ function useRead<T>(path: string) {
   } };
 }
 
-function JobTitle({ job }: { job: Job }) {
+function Requirements({ signals, details }: { signals: Signals; details: boolean }) {
+  const { stage, workplace, experience, graduation_text, year_check, warnings } = signals;
+  return <>
+    {(stage || workplace) && <div className="job-tags">
+      {stage && <span>{stages[stage]}</span>}
+      {workplace && <span>{modes[workplace]}</span>}
+    </div>}
+    {details && <div className="job-requirements">
+      <h4>What the posting says</h4>
+      {signals.stage_text && <p>“{signals.stage_text}”</p>}
+      <p><strong>Experience</strong> · {experience.join(" · ") || "No clear requirement detected"}</p>
+      <p><strong>Graduation</strong> · {graduation_text.join(" · ") || "No clear year detected"}</p>
+      <p>Check the full description for exceptions and other eligibility requirements.</p>
+    </div>}
+    {!details && experience.length > 0 && <p>{experience[0]}</p>}
+    {year_check === "listed" && <p>Your graduation year is mentioned.</p>}
+    {year_check === "not_listed" && <p className="job-warning">Your graduation year differs from the listed years. Check the requirements.</p>}
+    {(warnings.payment || warnings.credentials) && <aside className="job-risk">
+      <strong>Pause before applying</strong>
+      {warnings.payment && <p>Possible payment request · “{warnings.payment}”</p>}
+      {warnings.credentials && <p>Possible request for private information · “{warnings.credentials}”</p>}
+      <p>Verify with the employer independently. Do not send money, passwords or one-time codes.</p>
+    </aside>}
+  </>;
+}
+
+function JobTitle({ job, details = false }: { job: Job; details?: boolean }) {
   return <>
     <div className="job-company"><span aria-hidden="true">{job.employer[0]}</span>{job.employer}</div>
     <h3>{job.title}</h3>
     <p>{job.location || "Location unspecified"}{job.employment_type && " · " + job.employment_type}</p>
+    {job.signals && <Requirements signals={job.signals} details={details} />}
     {job.possible_duplicate && <p className="job-warning">Possible duplicate · Compare both postings before applying.</p>}
   </>;
 }
@@ -67,7 +102,7 @@ export function JobCard({ job, open }: { job: Job; open: () => void }) {
 
 export function JobDetails({ job }: { job: Details }) {
   return <>
-    <JobTitle job={job} />
+    <JobTitle job={job} details />
     <p>{job.experience && job.experience + " · "}{job.deadline ? "Deadline " + date(job.deadline) : "No deadline provided"}</p>
     <div className="job-apply">
       {job.sources.map(s => <div key={s.provider}>
@@ -135,9 +170,15 @@ export default function Openings() {
         {companies.map(name => <option key={name}>{name}</option>)}</select></label>
       <label>Source<select name="provider"><option value="">All boards</option>
         <option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select></label>
+      <label>Career stage<select name="stage"><option value="">All stages</option>
+        <option value="internship">Internship</option><option value="entry">Fresher / entry level</option></select></label>
+      <label>Work mode<select name="workplace"><option value="">All work modes</option>
+        <option value="remote">Remote</option><option value="hybrid">Hybrid</option>
+        <option value="onsite">On-site</option></select></label>
       <button type="submit" className="primary">Search</button>
       <button type="reset" className="quiet">Clear</button>
     </form>
+    <p className="job-hint">Labels come from the posting. Leave filters open to include roles with unclear requirements.</p>
     <div tabIndex={-1} ref={results} className="job-results">
       {error ? <p role="alert">{error} <button className="quiet" onClick={retry}>Retry</button></p> :
       !data ? <p role="status">Finding openings…</p> : <>

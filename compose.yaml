@@ -40,7 +40,9 @@ services:
       retries: 10
   worker:
     build: ./api
-    environment: *db_env
+    environment:
+      <<: *db_env
+      GREENHOUSE_BOARDS: "${GREENHOUSE_BOARDS-razorpaysoftwareprivatelimited=Razorpay Software Private Limited}"
     depends_on:
       api:
         condition: service_healthy

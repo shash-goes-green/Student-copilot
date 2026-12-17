@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0009_board_presence and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0010_job_signals and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -364,7 +364,7 @@ docker compose exec -T api python -m unittest -v postgres_identity.PostgreSQLJob
 
 ## Phase 4 · Day 22 · Greenhouse job discovery
 
-Day 21 provided shared storage. Day 22 supplies real openings from the [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html#list-jobs). The local worker defaults to [Razorpay Software Private Limited](https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited). Only configured public boards are read. No student information, application or API key is sent to Greenhouse.
+Day 21 provided shared storage. Day 22 supplies real openings from the [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html#list-jobs). The first board was [Razorpay Software Private Limited](https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited). See Day 25 for additional defaults. Only configured public boards are read. No student information, application or API key is sent to Greenhouse.
 
 1. Start the stack and run the first refresh with the commands below. The six-hour timer starts with the worker. The local timer resets when the worker container is recreated.
 2. Sign in and open [all active jobs](http://localhost:3000/api/v1/jobs?limit=100) or [Bengaluru jobs](http://localhost:3000/api/v1/jobs?location=Bengaluru&limit=100). These are JSON responses. The dashboard job browser is future work.
@@ -422,6 +422,18 @@ docker compose exec -T worker python -m lever
 ```
 
 The older /jobs catalog still includes history and private imports under its original access rules. Use /openings for dashboard results. A source check does not establish recruiter identity or guarantee hiring status. Confirm details on the company's careers page and never pay to apply.
+
+## Phase 4 · Day 25 · Student job requirements
+
+Day 24 checked where a posting came from. Day 25 helps you interpret what the employer asks for. The default Greenhouse list now also includes CloudSEK, Instawork, Zinnov, Enterpret, Karya and CommerceIQ. An existing GREENHOUSE_BOARDS override still takes precedence.
+
+1. Open [Job openings](http://localhost:3000/dashboard#openings). Set **Career stage** to Internship or Fresher / entry level. Choose **Work mode** if needed and select **Search**. Clear filters to include jobs with missing or ambiguous wording.
+2. Open **View details**. Compare the experience phrases and graduation wording with the full description. A student whose saved year is 2027 will see a mention for “Batch of 2026–2028”. A matching year alone cannot establish eligibility.
+3. Check the external posting. The app highlights some requests for fees or private credentials before the application link. An absent warning cannot prove safety. See the [FTC guide to job scams](https://consumer.ftc.gov/consumer-alerts/2025/07/job-scammers-are-looking-hire-you).
+
+[The extractor](api/job_signals.py) runs locally on import. It looks for explicit internship titles, fresher wording, selected experience ranges starting at zero, graduation cohorts and workplace descriptions. The provider's work mode takes precedence. An interview held remotely does not establish remote work. The signed-in student's year is compared only when reading the dashboard. A different year never hides the job.
+
+These rules cover selected English phrases and can miss requirements or misinterpret exceptions. The raw description remains available. The Day 24 refresh commands populate older records after migration. Repeat the offline examples with `docker compose exec -T api python -m unittest test_job_signals test_openings`.
 
 ## Git in this workspace
 

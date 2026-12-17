@@ -39,7 +39,7 @@ erDiagram
 |skills|slug unique, category, aliases text[], related_ids uuid[]|
 |evidence|Day 16 stores id, repo_id, skill slug, original sha, path, line, verified_blob and fingerprint with unique(repo_id, fingerprint). The owning selection determines the student.|
 |ratings|Day 17 computes level, confidence, rationale and rule_version per owner and skill on read. No separate ratings table is required.|
-|jobs|user_id nullable, title, employer, location, employment_type, experience, description, eligibility JSON, deadline nullable, status, apply_type, revision|
+|jobs|user_id nullable, title, employer, location, employment_type, experience, description, eligibility JSON, signals JSON nullable, deadline nullable, status, apply_type, revision|
 |sources|job_id, provider, external_key, url, last_seen, listed, unique(provider,external_key) with owner-prefixed keys for imports|
 |requirements|job_id, skill_id, priority, original_text, unique(job_id,skill_id). Retain unmapped terms separately in job eligibility JSON|
 |matches|job_id, evidence_version, revision, model_version, eligibility, score numeric nullable, breakdown jsonb, unique(user_id,job_id)|
@@ -56,5 +56,7 @@ Phase 3 · Day 19 migration 0007_exclusions adds evidence.excluded with a defaul
 Phase 4 · Day 21 migration 0008_jobs indexes jobs by owner and by (status, deadline). Each source inherits ownership through job_id. Shared keys combine a lowercased board identifier and a case-sensitive external ID. Manual keys use the owner's UUID and a stable import ID. Deleting a user cascades to private jobs and their sources. Downgrading this migration removes both tables and their data.
 
 Phase 4 · Day 24 migration 0009_board_presence adds sources.listed with a default of false. Each complete board refresh writes the current membership and job changes in one transaction scoped by provider and board. The 24-hour cutoff uses last_seen at read time. Removing an opening from the dashboard preserves its stored history.
+
+Phase 4 · Day 25 migration 0010_job_signals adds jobs.signals. It is null until a successful import derives the listing's stage, work mode, experience phrases, graduation cohorts and warnings. Changed signals advance the job revision. The student's year and comparison result are never stored in shared job rows.
 
 Planned work includes skill IDs and job embeddings. Index matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.

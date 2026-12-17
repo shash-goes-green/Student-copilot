@@ -76,6 +76,12 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 4 · Day 25 · Requirements and cautions
+
+GET /openings adds optional stage (internship or entry) and workplace (remote, hybrid or onsite). Filters apply before pagination. An unknown label is included only when its filter is unset.
+
+Both opening endpoints include signals with stage, stage_text, workplace, experience phrases, years, graduation_text, warnings and year_check. Warnings may include payment or credentials with matching text. The session owner's current profile determines year_check (listed, not_listed or unknown). Clients cannot supply a comparison year. Overall eligibility remains unknown.
+
 ## Phase 4 · Day 24 · Dashboard openings
 
 GET /openings requires a session. It accepts role and location substrings, exact employer, provider (greenhouse or lever), cursor (one-based page) and limit (default 8, maximum 50). The dashboard requests six per page. It returns {items,total,employers,next_cursor}. Employer choices cover all eligible boards. Each source contains provider, url and last_seen in UTC. The source filter matches either link on grouped results.

@@ -155,6 +155,12 @@ Imported 68 Lever postings from four employers. A second refresh preserved all I
 
 Added a responsive dashboard with filters, six results per page, details, board links, observation times and duplicate warnings. All five feeds refreshed with 93 qualifying listings during the live check. Browser scenarios used a synthetic profile and sample postings at 360, 768 and 1440 pixels. LinkedIn and foundit are external searches only.
 
+[GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50133156679) passed for Phase 4 Day 24 commit c21d0ac on main.
+
+## Phase 4 · Day 25 · Job quality and student eligibility
+
+The combined refresh returned 237 dashboard postings across 11 employers. The rules identified 18 internships and 7 fresher or entry-level roles. These counts describe the observed snapshot. Graduation-year comparisons and caution notices were tested with synthetic examples because the live postings produced no matches for those rules. A label never establishes overall eligibility. Mobile, tablet and desktop checks covered the filters and details.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

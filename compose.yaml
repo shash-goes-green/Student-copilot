@@ -16,7 +16,7 @@ services:
     environment:
       <<: *db_env
       WEB_ORIGIN: http://localhost:${WEB_PORT:-3000}
-      GREENHOUSE_BOARDS: &greenhouse "${GREENHOUSE_BOARDS-razorpaysoftwareprivatelimited=Razorpay Software Private Limited}"
+      GREENHOUSE_BOARDS: &greenhouse "${GREENHOUSE_BOARDS-razorpaysoftwareprivatelimited=Razorpay Software Private Limited;cloudsek=CloudSEK;instawork=Instawork;zinnov=Zinnov;enterpret=Enterpret;karya=Karya;commerceiq=CommerceIQ}"
       LEVER_BOARDS: &lever "${LEVER_BOARDS-cred=CRED;zeta=Zeta;fampay=Fam;smarsh=Smarsh}"
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}

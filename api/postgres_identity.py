@@ -10,6 +10,7 @@ import test_jobs
 import test_greenhouse
 import test_lever
 import test_openings
+import test_manual_jobs
 
 
 class TemporaryTables:
@@ -71,4 +72,8 @@ class PostgreSQLLeverTest(TemporaryJobs, test_lever.LeverTest):
 
 
 class PostgreSQLOpeningTest(TemporaryJobs, test_openings.OpeningTest):
+    pass
+
+
+class PostgreSQLImportTest(TemporaryJobs, test_manual_jobs.ImportTest):
     pass

@@ -7,6 +7,7 @@ import test_repositories
 import test_sync
 import test_ratings
 import test_jobs
+import test_greenhouse
 
 
 class TemporaryTables:
@@ -43,7 +44,7 @@ class PostgreSQLRatingTest(TemporaryTables, test_ratings.RatingTest):
     pass
 
 
-class PostgreSQLJobTest(TemporaryTables, test_jobs.JobTest):
+class TemporaryJobs(TemporaryTables):
     def setup_database(self):
         super().setup_database()
         conn = self.db.connection()
@@ -53,3 +54,11 @@ class PostgreSQLJobTest(TemporaryTables, test_jobs.JobTest):
                              "REFERENCES pg_temp.users(id) ON DELETE CASCADE")
         conn.exec_driver_sql("ALTER TABLE pg_temp.sources ADD FOREIGN KEY (job_id) "
                              "REFERENCES pg_temp.jobs(id) ON DELETE CASCADE")
+
+
+class PostgreSQLJobTest(TemporaryJobs, test_jobs.JobTest):
+    pass
+
+
+class PostgreSQLGreenhouseTest(TemporaryJobs, test_greenhouse.GreenhouseTest):
+    pass

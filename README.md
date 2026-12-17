@@ -435,6 +435,34 @@ Day 24 checked where a posting came from. Day 25 helps you interpret what the em
 
 These rules cover selected English phrases and can miss requirements or misinterpret exceptions. The raw description remains available. The Day 24 refresh commands populate older records after migration. Repeat the offline examples with `docker compose exec -T api python -m unittest test_job_signals test_openings`.
 
+## Phase 4 · Day 26 · Private job imports
+
+Day 25 analyzed opportunities from public boards. Day 26 lets you use the same checks for a job you find elsewhere, including LinkedIn, foundit, Naukri, Internshala or a company's careers page.
+
+1. Sign in and expand **Private imports** above [Job openings](http://localhost:3000/dashboard). Paste a description you are allowed to save. Omit personal details and private sign-in links.
+2. Optionally enter a public HTTPS source URL. Use **Add job details** to supply a title, employer, location and deadline in your local time. Explicit fields take priority. Otherwise the app looks for labelled lines and uses the first line as the fallback title.
+3. Select **Save & analyze**. Compare the original wording with the extracted requirements and any warnings. The app stores a private copy and never visits the pasted URL. Confirm availability and authenticity independently before applying.
+4. Reopen the saved job after refreshing. Select **Remove import**, then **Delete permanently** to delete your copy. An expired copy remains in your library with a deadline warning and leaves the active job list.
+
+Try this fictional description without a source link.
+
+```text
+Backend Intern
+Company: Example Labs
+Location: Pune
+Class of 2027
+0–1 year of experience
+Work mode: hybrid
+```
+
+[The import API](api/manual_jobs.py) looks for an existing private copy using the source URL without common tracking parameters or, if no URL is supplied, normalized title, employer, location and description. A duplicate opens the saved copy and leaves its text unchanged. Imports with and without a link use separate identities. The same job saved by another student is independent. [The library](web/app/imports.tsx) keeps these unverified copies separate from the public boards.
+
+Run the private import checks without touching student data.
+
+```powershell
+docker compose exec -T api python -m unittest test_manual_jobs postgres_identity.PostgreSQLImportTest
+```
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

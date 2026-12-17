@@ -59,4 +59,6 @@ Phase 4 · Day 24 migration 0009_board_presence adds sources.listed with a defau
 
 Phase 4 · Day 25 migration 0010_job_signals adds jobs.signals. It is null until a successful import derives the listing's stage, work mode, experience phrases, graduation cohorts and warnings. Changed signals advance the job revision. The student's year and comparison result are never stored in shared job rows.
 
+Phase 4 · Day 26 reuses jobs, sources and tasks. The manual source key starts with the account UUID and ends with a SHA-256 digest of the normalized identity. The account lock serializes duplicate checks and saves. An import task stores the request digest, job ID and duplicate flag. Pasted text stays on the job row. Removing a copy deletes its source and associated import tasks in one transaction.
+
 Planned work includes skill IDs and job embeddings. Index matches(user_id,score DESC) and events(application_id,created_at). Use exact vector comparison initially. Cascade personal data on deletion. Removing evidence must drop citations and invalidate affected claims in the same transaction. Archive closed shared jobs referenced by applications.

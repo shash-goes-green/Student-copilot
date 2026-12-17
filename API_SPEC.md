@@ -18,7 +18,10 @@ Base /api/v1. JSON, UUID identifiers, ISO 8601 UTC dates. Session cookie require
 |GET /skills/{slug}/evidence|none|200 list of {id,repo_id,path,sha,lines,url,kind,excluded}|
 |GET /skills/review|none|200 {ratings,excluded}|
 |PATCH /evidence/{id}|{excluded}|200 {id,excluded}|
-|POST /jobs|{description,source_url?}|202 {task_id} for private import|
+|POST /jobs|{description,source_url?,title?,employer?,location?,deadline?}|202 {task_id,job_id,duplicate}|
+|GET /imports|cursor?,limit?|200 {items,total,next_cursor}|
+|GET /imports/{id}|none|200 private job with description|
+|DELETE /imports/{id}|none|204|
 |GET /jobs|role?,location?,eligibility?|200 list of {id,title,employer,deadline,score,eligibility}|
 |GET /jobs/{id}|none|200 job plus requirements, source_url, apply_type, breakdown, gaps|
 |POST /gaps|{role,simulate_skills?}|200 {baseline,projected,skills:[{slug,count,hours,project}]}|
@@ -76,6 +79,12 @@ Rule version 2 adds a nullable `test` to each supporting route in GET /skills an
 
 One eligible project with a matched route and test earns Level 2. Two or more distinct eligible projects with matched pairs for the same skill earn Level 3. Missing or changed versions stop supporting the higher level unless reverified. The API omits internal matching hashes.
 
+## Phase 4 · Day 26 · Private imports
+
+POST /jobs takes a nonblank description of up to 30,000 characters, optional public HTTPS link without login credentials, optional job labels and an optional timestamp with timezone. Include Origin, X-CSRF-Token and Idempotency-Key. The server derives ownership from the session. Analysis completes in the request. GET /tasks/{task_id} returns succeeded with {job_id,duplicate}. Reusing a key with changed inputs returns 409. A new key matching an existing private job returns duplicate=true without overwriting the job.
+
+GET /imports defaults to 10 records per page, maximum 50. Private summaries include the source URL, save time, deadline, signals and unknown eligibility. GET /imports/{id} includes the original description. Both include expired copies. DELETE /imports/{id} requires Origin and X-CSRF-Token and deletes the owner's copy, source and import receipts. Other accounts receive 404. These routes never fetch links or expose manual records through /openings.
+
 ## Phase 4 · Day 25 · Requirements and cautions
 
 GET /openings adds optional stage (internship or entry) and workplace (remote, hybrid or onsite). Filters apply before pagination. An unknown label is included only when its filter is unset.
@@ -98,7 +107,7 @@ The list retains the earliest creation time with UUID as a tie-breaker before pa
 
 The contract table above includes future routes. Today GET /jobs supports role (title substring), location (substring), cursor (one-based page) and limit (1–100, default 20). It returns {items,next_cursor} ordered newest first with a UUID tie-breaker. Items include id, title, employer, location, employment_type, deadline, sources [{provider,url}], revision, eligibility ("unknown") and score (null).
 
-GET /jobs/{id} adds description, experience, eligibility_criteria, apply_type and source_url. Both endpoints require a session and expose only open, unexpired shared jobs and the caller's own active imports. An unavailable job returns 404. A missing deadline is null. Eligibility filtering, scoring, skill extraction and POST /jobs are pending.
+GET /jobs/{id} adds description, experience, eligibility_criteria, apply_type and source_url. Both endpoints require a session and expose only open, unexpired shared jobs and the caller's own active imports. An unavailable job returns 404. A missing deadline is null. Eligibility filtering, scoring and skill extraction are pending.
 
 ## Phase 3 · Day 20 · Passport connections
 

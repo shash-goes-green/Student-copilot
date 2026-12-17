@@ -1,4 +1,5 @@
 """Common job records for trusted feed adapters and private imports."""
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID, uuid4
@@ -90,38 +91,80 @@ def store_posting(db: Session, posting: Posting, *, owner: UUID | None = None):
     return job
 
 
-def active(owner):
+def active(owner, now=None):
     return sa.select(Job).where(
         sa.or_(Job.user_id.is_(None), Job.user_id == owner),
         Job.status == "open",
-        sa.or_(Job.deadline.is_(None), Job.deadline > datetime.now(timezone.utc)))
+        sa.or_(Job.deadline.is_(None), Job.deadline > (now or datetime.now(timezone.utc))))
 
 
-def summary(job):
+def duplicates(now):
+    """Only load descriptions for public candidates spanning both providers."""
+    labels = (sa.func.lower(Job.employer), sa.func.lower(Job.title), sa.func.lower(Job.location))
+    candidates = (active(None, now).with_only_columns(*labels).select_from(Job).join(JobSource)
+                  .where(JobSource.provider.in_(("greenhouse", "lever")), Job.location.is_not(None))
+                  .group_by(*labels).having(sa.func.count(sa.distinct(JobSource.provider)) > 1))
+    return (active(None, now).where(sa.tuple_(*labels).in_(candidates))
+            .order_by(Job.created_at, Job.id))
+
+
+def group_duplicates(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[(row.employer.lower(), row.title.lower(), row.location.lower())].append(row)
+    aliases, uncertain, hidden = {}, set(), set()
+    for group in groups.values():
+        providers = [s.provider for job in group for s in job.sources]
+        if len(group) == 2 and sorted(providers) == ["greenhouse", "lever"]:
+            first, second = group
+            compatible = all(not a or not b or a == b for a, b in (
+                (first.employment_type, second.employment_type), (first.experience, second.experience)))
+            if (compatible and first.deadline == second.deadline and first.eligibility == second.eligibility
+                    and first.description.split() == second.description.split()):
+                hidden.add(second.id)
+                aliases[first.id] = second
+                aliases[second.id] = first
+                continue
+        uncertain.update(job.id for job in group)
+    return aliases, uncertain, hidden
+
+
+def summary(job, aliases, uncertain):
+    partner = aliases.get(job.id)
+    sources = job.sources + partner.sources if partner else job.sources
     return dict(id=job.id, employer=job.employer, title=job.title, location=job.location,
-                employment_type=job.employment_type, deadline=utc(job.deadline),
+                employment_type=job.employment_type or (partner.employment_type if partner else None),
+                deadline=utc(job.deadline), possible_duplicate=job.id in uncertain,
                 eligibility="unknown", score=None, revision=job.revision,
-                sources=[dict(provider=s.provider, url=s.url) for s in job.sources])
+                sources=[dict(provider=s.provider, url=s.url) for s in sources])
 
 
 @router.get("")
 def browse(cursor: int = Query(1, ge=1, le=1000000), limit: int = Query(20, ge=1, le=100),
            role: str | None = Query(None, max_length=240), location: str | None = Query(None, max_length=500),
            auth=Depends(authenticated), db: Session = Depends(get_session)):
-    query = active(auth[0].user_id)
+    now = datetime.now(timezone.utc)
+    aliases, uncertain, hidden = group_duplicates(db.scalars(duplicates(now)))
+    query = active(auth[0].user_id, now)
+    if aliases:
+        # Keep the oldest job ID visible and collapse before counting pages.
+        query = query.where(Job.id.not_in(hidden))
     for column, term in ((Job.title, role), (Job.location, location)):
         if term and term.strip():
             query = query.where(column.icontains(" ".join(term.split()), autoescape=True))
     query = query.order_by(Job.created_at.desc(), Job.id).offset((cursor - 1) * limit).limit(limit + 1)
     rows = db.scalars(query).all()
-    return dict(items=[summary(row) for row in rows[:limit]], next_cursor=cursor+1 if len(rows) > limit else None)
+    return dict(items=[summary(row, aliases, uncertain) for row in rows[:limit]],
+                next_cursor=cursor+1 if len(rows) > limit else None)
 
 
 @router.get("/{job_id}")
 def detail(job_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_session)):
-    job = db.scalar(active(auth[0].user_id).where(Job.id == job_id))
+    now = datetime.now(timezone.utc)
+    job = db.scalar(active(auth[0].user_id, now).where(Job.id == job_id))
     if job is None:
         raise HTTPException(404, "Job unavailable")
-    return dict(**summary(job), description=job.description, experience=job.experience,
+    aliases, uncertain, _ = group_duplicates(db.scalars(duplicates(now))) if job.user_id is None else ({}, set(), set())
+    return dict(**summary(job, aliases, uncertain), description=job.description, experience=job.experience,
                 eligibility_criteria=job.eligibility, apply_type=job.apply_type,
                 source_url=job.sources[0].url if job.sources else None)

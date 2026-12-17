@@ -44,6 +44,37 @@ class JobTest(SignedInCase):
         self.assertEqual(len({first, self.save(board="other"), self.save(provider="lever")}), 3)
         self.assertEqual(self.db.scalar(sa.select(sa.func.count()).select_from(JobSource)), 3)
 
+    def test_public_aliases_before_pagination_and_private_isolation(self):
+        first = self.save()
+        second = self.save(provider="lever", title="backend intern", description="Build   APIs",
+                           source_url="https://example.org/lever/42")
+        page = self.client.get(URL + "?limit=1").json()
+        self.assertIsNone(page["next_cursor"])
+        item, = page["items"]
+        self.assertFalse(item["possible_duplicate"])
+        self.assertEqual({s["provider"] for s in item["sources"]}, {"greenhouse", "lever"})
+        for key in (first, second):
+            self.assertEqual(len(self.client.get(URL + "/" + key).json()["sources"]), 2)
+        private = self.save(owner=self.owner, provider="manual", board=None)
+        rows = self.client.get(URL).json()["items"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(next(r for r in rows if r["id"] == private)["sources"]), 1)
+        self.save(provider="lever", description="Different duties")
+        rows = self.client.get(URL).json()["items"]
+        self.assertEqual({r["id"] for r in rows if r["possible_duplicate"]}, {first, second})
+        self.save(provider="lever", status="closed")
+        rows = self.client.get(URL).json()["items"]
+        self.assertEqual({r["id"] for r in rows}, {first, private})
+        self.assertTrue(all(len(r["sources"]) == 1 and not r["possible_duplicate"] for r in rows))
+
+    def test_multiple_requisitions_are_not_collapsed(self):
+        self.save()
+        self.save(external_id="43")
+        self.save(provider="lever")
+        rows = self.client.get(URL).json()["items"]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(r["possible_duplicate"] for r in rows))
+
     def test_active_only_and_pagination(self):
         closed = self.save(status="closed")
         expired = self.save(external_id="2", deadline="2000-01-01T00:00:00Z")

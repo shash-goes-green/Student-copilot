@@ -4,6 +4,28 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProjectReport, RatingList } from "./.next/report-test/projects.js";
 import { Passport } from "./.next/report-test/passport.js";
+import { JobCard, JobDetails } from "./.next/report-test/openings.js";
+
+test("job cards show source freshness and warn about possible duplicates", () => {
+  const job = { title: "Engineer", employer: "Team", possible_duplicate: true,
+    sources: [{ provider: "lever", url: "https://jobs.lever.co/team/abc", last_seen: "2026-01-01T12:00:00Z" }] };
+  const html = renderToStaticMarkup(createElement(JobCard, {job}));
+  assert.match(html, /Possible duplicate/);
+  assert.match(html, /Lever · Seen/);
+  assert.match(html, /View Engineer at Team/);
+  assert.doesNotMatch(html, /href=/);
+});
+
+test("details escape employer text and identify external links", () => {
+  const job = { title: "Engineer", employer: "Team", description: "<img src=x onerror=bad()>",
+    sources: [{ provider: "greenhouse", url: "https://job-boards.greenhouse.io/team/jobs/9",
+      last_seen: "2026-01-01T12:00:00Z" }] };
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /&lt;img/);
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /job-boards.greenhouse.io · Last seen/);
+  assert.match(html, /noopener noreferrer/);
+});
 
 const head = "a".repeat(40);
 const previous = "b".repeat(40);

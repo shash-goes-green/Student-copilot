@@ -1,0 +1,162 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+const providers = { greenhouse: "Greenhouse", lever: "Lever" };
+type Source = { provider: keyof typeof providers; url: string; last_seen: string };
+type Job = {
+  id: string; title: string; employer: string; location: string | null;
+  employment_type: string | null; deadline: string | null; possible_duplicate: boolean;
+  sources: Source[];
+};
+type Details = Job & { description: string; experience: string | null };
+type Page = { items: Job[]; total: number; employers: string[]; next_cursor: number | null };
+const root = "/api/v1/openings";
+const size = 6;
+
+function date(value: string) {
+  return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+}
+
+async function read<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(path, { signal, cache: "no-store" });
+  if (response.status === 401) throw Error("Your session expired. Reload to sign in.");
+  if (response.status === 404) throw Error("This opening is no longer available. Refresh the results.");
+  if (!response.ok) throw Error("Couldn’t load openings. Please try again.");
+  return response.json();
+}
+
+function useRead<T>(path: string) {
+  const [state, setState] = useState<{ path: string; data?: T; error?: string }>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    read<T>(path, signal).then(data => {
+      if (!signal.aborted) setState({ path, data });
+    }).catch(error => {
+      if (!signal.aborted) setState({ path, error: error instanceof TypeError ?
+        "Couldn’t connect. Check your network and try again." : error.message });
+    });
+    return () => controller.abort();
+  }, [path, attempt]);
+  return { ...(state?.path === path ? state : {}), retry: () => {
+    setState(undefined);
+    setAttempt(n => n + 1);
+  } };
+}
+
+function JobTitle({ job }: { job: Job }) {
+  return <>
+    <div className="job-company"><span aria-hidden="true">{job.employer[0]}</span>{job.employer}</div>
+    <h3>{job.title}</h3>
+    <p>{job.location || "Location unspecified"}{job.employment_type && " · " + job.employment_type}</p>
+    {job.possible_duplicate && <p className="job-warning">Possible duplicate · Compare both postings before applying.</p>}
+  </>;
+}
+
+export function JobCard({ job, open }: { job: Job; open: () => void }) {
+  return <article className="job-card">
+    <JobTitle job={job} />
+    <footer>
+      <div>{job.sources.map(s => <div key={s.provider}>{providers[s.provider]} · Seen {date(s.last_seen)}</div>)}</div>
+      <button className="quiet" onClick={open} aria-label={"View " + job.title + " at " + job.employer}>View details →</button>
+    </footer>
+  </article>;
+}
+
+export function JobDetails({ job }: { job: Details }) {
+  return <>
+    <JobTitle job={job} />
+    <p>{job.experience && job.experience + " · "}{job.deadline ? "Deadline " + date(job.deadline) : "No deadline provided"}</p>
+    <div className="job-apply">
+      {job.sources.map(s => <div key={s.provider}>
+        <a className="primary" href={s.url} target="_blank" rel="noopener noreferrer">
+          View &amp; apply on {providers[s.provider]} ↗
+        </a>
+        <p>{new URL(s.url).hostname} · Last seen {date(s.last_seen)}</p>
+      </div>)}
+      <p>Confirm the role and eligibility on the employer’s board. Never pay to apply or share a one-time password.</p>
+    </div>
+    <h4>Job description</h4>
+    <div className="job-copy" dir="auto">{job.description}</div>
+  </>;
+}
+
+function JobDialog({ id, close }: { id: string; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { data, error, retry } = useRead<Details>(root + "/" + id);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="job-dialog" ref={ref} onCancel={close} aria-label="Job details">
+    <div className="row"><small>Job details</small><button className="quiet" onClick={close}>Close ×</button></div>
+    {error ? <p role="alert">{error} <button className="quiet" onClick={retry}>Retry</button></p> :
+      data ? <JobDetails job={data} /> : <p role="status">Checking the posting…</p>}
+  </dialog>;
+}
+
+export default function Openings() {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [id, setId] = useState("");
+  const [companies, setCompanies] = useState<string[]>([]);
+  const results = useRef<HTMLDivElement>(null);
+  const { data, error, retry } = useRead<Page>(root + "?limit=" + size + "&cursor=" + page + query);
+  useEffect(() => { if (data) setCompanies(data.employers); }, [data]);
+
+  function move(number: number) {
+    setPage(number);
+    results.current?.focus();
+    results.current?.scrollIntoView({ block: "start" });
+  }
+  return <section className="panel job-browser" id="openings" aria-labelledby="openings-heading">
+    <small>Career discovery</small>
+    <div className="row">
+      <h2 id="openings-heading">Job openings</h2>
+      <button className="quiet" onClick={retry}>Refresh results</button>
+    </div>
+    <p>Listed on employer boards within the past 24 hours. All experience levels are included.</p>
+    <form role="search" aria-label="Search job openings" onSubmit={event => {
+      event.preventDefault();
+      const filters = new URLSearchParams();
+      new FormData(event.currentTarget).forEach((value, key) => {
+        if (String(value).trim()) filters.set(key, String(value).trim());
+      });
+      setQuery(filters.size ? "&" + filters.toString() : "");
+      setPage(1);
+      retry();
+    }} onReset={() => { setQuery(""); setPage(1); retry(); }}>
+      <label>Job title<input name="role" maxLength={240} placeholder="e.g. Engineer" /></label>
+      <label>Location<input name="location" maxLength={500} placeholder="e.g. Bengaluru" /></label>
+      <label>Employer<select name="employer"><option value="">All employers</option>
+        {companies.map(name => <option key={name}>{name}</option>)}</select></label>
+      <label>Source<select name="provider"><option value="">All boards</option>
+        <option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select></label>
+      <button type="submit" className="primary">Search</button>
+      <button type="reset" className="quiet">Clear</button>
+    </form>
+    <div tabIndex={-1} ref={results} className="job-results">
+      {error ? <p role="alert">{error} <button className="quiet" onClick={retry}>Retry</button></p> :
+      !data ? <p role="status">Finding openings…</p> : <>
+        <p role="status">{data.total} {data.total === 1 ? "opening" : "openings"}
+          {data.items.length > 0 && " · Page " + page + " of " + Math.ceil(data.total / size)}</p>
+        {!data.items.length && <p>{query ? "No matching openings. Try fewer filters." :
+          "No current openings on this page. Refresh or check back after the next board update."}</p>}
+        <div className="job-grid">{data.items.map(job =>
+          <JobCard key={job.id} job={job} open={() => setId(job.id)} />)}</div>
+        {(page > 1 || data.next_cursor) && <nav className="row" aria-label="Job pages">
+          <button className="pick" disabled={page === 1} onClick={() => move(page - 1)}>← Previous</button>
+          <button className="pick" disabled={!data.next_cursor} onClick={() => move(page + 1)}>Next →</button>
+        </nav>}
+      </>}
+    </div>
+    <p className="job-external">Search separately on{" "}
+      <a href="https://in.linkedin.com/jobs" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> or{" "}
+      <a href="https://www.foundit.in/" target="_blank" rel="noopener noreferrer">foundit ↗</a>.
+      These sites open in a new tab.</p>
+    {id && <JobDialog id={id} close={() => setId("")} />}
+  </section>;
+}

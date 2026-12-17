@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { profileComplete, profileFields } from "./profile.mjs";
 import Projects from "./projects";
+import Openings from "./openings";
 import RolePicker, { type RoleOption } from "./role-picker";
 
 type Profile = {
@@ -102,9 +103,13 @@ export default function Account() {
         <small>{dashboard ? "Overview" : student ? editing ? "Profile settings" : "Getting started" : "Welcome"}</small>
         <h1 ref={heading} tabIndex={-1}>{dashboard ? "Your dashboard" : student ?
           editing ? "Edit your profile" : "Set up your profile" : "Student sign-in"}</h1>
-        <p>{dashboard ? "Your profile is saved. You can update your career goals here anytime." :
+        <p>{dashboard ? "Explore openings, update your career goals and review your skills." :
           student ? "Tell us what you’re studying and which roles you’d like to pursue." :
           "Sign in to save your education details and career goals."}</p>
+        {dashboard && <nav className="dashboard-links" aria-label="Dashboard sections">
+          <a href="#openings">Jobs</a><a href="#profile">Profile</a><a href="#ratings-title">Skills</a>
+          <a href="#projects-title">Projects</a>
+        </nav>}
         {!student && <a className="primary" href="/api/v1/auth/github">Continue with GitHub →</a>}
       </div>
       <svg className="art" viewBox="0 0 260 170" aria-hidden="true">
@@ -122,8 +127,9 @@ export default function Account() {
     </section>
     <p role="status">{message}</p>
 
+    {dashboard && <Openings />}
     {student && (dashboard ?
-      <section className="panel">
+      <section className="panel" id="profile">
         <div className="row"><h2>Your profile</h2>
           <button className="quiet" disabled={busy} onClick={() => { setMessage(""); setEditing(true); }}>Edit profile</button>
         </div>

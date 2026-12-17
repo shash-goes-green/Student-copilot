@@ -90,6 +90,12 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   assert.equal((await call("jobs/invalid")).status, 404);
   assert.equal((await call("jobs", { method: "POST" })).status, 404);
   assert.equal((await call(job, { method: "PATCH" })).status, 404);
+  await call("openings?role=Intern&location=Pune&employer=Team&provider=lever&user_id=other");
+  assert.equal(requests.at(-1).url, "/api/v1/openings?role=Intern&location=Pune&employer=Team&provider=lever");
+  const opening = job.replace("jobs/", "openings/");
+  await call(opening + "?url=fake");
+  assert.equal(requests.at(-1).url, "/api/v1/" + opening);
+  assert.equal((await call(opening, { method: "POST" })).status, 404);
   const evidence = "evidence/01234567-89ab-cdef-0123-456789abcdef";
   const body = JSON.stringify({excluded: true});
   await call(evidence + "?user_id=other", {method: "PATCH", body, headers: {

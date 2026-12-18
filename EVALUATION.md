@@ -30,7 +30,13 @@ Synthetic histories cover a student implementation with a linked assertion, a te
 
 Only the two skill components below are implemented. Use one entry per canonical slug. A level 1 rating is partial (0.5). Levels 2–3 are covered (1). Missing evidence and unassessed skills contribute zero, with separate labels. An empty group is unavailable. Suppress percentages in the dashboard when every item is unassessed. These calculations have regression tests. Their usefulness for ranking still needs the student pilot.
 
-## Proposed ranking v0
+## Phase 5 · Day 31 · Ranking pilot
+
+The API formula fixture reproduced 96 with synthetic semantic similarity 0.8. The live dashboard omits that component. A simulated SQL project and employer posting produced 35 on both the card and detail screen at widths of 360, 768 and 1440 pixels. Automated checks covered ranking before pagination, zero versus unavailable scores, account isolation, year filters and live profile changes.
+
+A synthetic empty passport against the same 237 distinct public openings produced 14 zero scores, 213 postings without recognized skill priorities and 10 with only unsupported skills. All 237 had unknown graduation eligibility. This checks behavior on the current catalog. It does not measure relevance, job availability or hiring probability.
+
+## Ranking v0
 Exclude confirmed eligibility failures. Separate unknowns for review. Required and preferred coverage each average min(level / 2, 1) over listed skills, using zero for absent evidence. Semantic similarity is cosine clipped to [0,1]. Weight required 60%, preferred 25%, semantic 15%. Drop unavailable components, renormalize and round to nearest integer out of 100. Leave unranked if no mapped skills. The API example gives (60 + 12) / 75 = 96%. This is a fit score, never a hiring probability.
 
 ## Regression gates

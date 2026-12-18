@@ -187,7 +187,11 @@ The Day 28 local snapshot contained 237 public openings. Only 24 had recognized 
 
 [Day 29 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50277303225). Standalone query citations now support separate SQL and PostgreSQL ratings. Both are capped at level 1. The local sample grew from 6 to 14 openings with at least one assessable required or preferred skill.
 
-Recommended Day 31 — pilot explainable job ranking with eligibility checks. Keep uncertain eligibility visible for review and leave jobs without assessable requirements unranked.
+## Phase 5 · Day 31 · Explainable job ranking
+
+[Day 30 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50279035808). The M3 dashboard orders public openings by documented skill fit, filters explicit graduation requirements and keeps uncertain cases available for review. The score uses the two live skill components. The optional semantic component was tested with the documented fixture only. Student relevance evaluation remains pending.
+
+Recommended Phase 6, Day 32 — preview how a proposed skill improvement changes an opening's score. Run the same scoring function on a copy of the passport and verify that the student's actual ratings and evidence remain unchanged.
 
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++

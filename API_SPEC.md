@@ -103,6 +103,18 @@ GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grou
 
 The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
 
+## Phase 5 · Day 31 · Live ranking contract
+
+This section supersedes earlier placeholder score and eligibility behavior. Both authenticated lists accept `sort=match|newest`, `eligibility=pass|unknown|fail` and `ranked_only=true|false`. The default order for `GET /openings` is match. The broader `GET /jobs` defaults to newest. Match order excludes year failures unless explicitly requested, sorts scored jobs descending and appends unranked jobs. Ties preserve newest-first ordering and its UUID tie-break. Filters and ranking run before pagination. Openings also report `ranked_count` across the filtered set.
+
+List cards and details include score, eligibility, required_year, breakdown, gaps, unassessed and unranked_reason. Import details also include these fields. Import lists remain chronological. Score ranges from 0 to 100 or null. Example for level 1 SQL with no preferred Flask evidence
+
+```json
+{"score":35,"eligibility":"unknown","required_year":null,"breakdown":{"required":0.5,"preferred":0,"semantic":null},"gaps":["sql","flask"],"unassessed":[],"unranked_reason":null}
+```
+
+Gaps list partial or missing evidence by slug. Unassessed lists skills outside the passport. Reasons for a null score include no_requirements, outside_passport, warning, graduation_year and expired for saved imports. Eligibility describes only the checked graduation constraint. A structured graduation_year or a supported explicit single-year restriction can pass or fail. Ambiguous wording and missing inputs remain unknown.
+
 ## Phase 5 · Day 30 · Database skills
 
 Project sources can have kind `query`. A successful SQL comparison returns `kind="sql_compared"` with counts of added and removed distinct SELECT structures. History evidence carries only skill, kind, line and feature labels. Example below.

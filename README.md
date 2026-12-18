@@ -544,6 +544,18 @@ The second query can support SQL and PostgreSQL. Both skills link to the same im
 
 The six-file sample allows up to 64 KiB per file. History checks cover up to two Python files plus one qualifying SQL file. A newly added SQL path requires an unambiguous addition at the checked revision or a root commit. Detection currently covers standalone SELECT statements parsed by PostgreSQL's grammar. Embedded strings, ORM calls, writes and other dialects may go unrecognized. Query test linking is unavailable, so each database skill can earn level 1 at most.
 
+## Phase 5 · Day 31 · Explainable job ranking
+
+Day 30 added SQL and PostgreSQL evidence. Day 31 turns the passport comparison into an ordered list. On the [dashboard](http://localhost:3000/dashboard#openings), choose **Best skill fit** and **Scored jobs only**, then select **Search**. Open a job to inspect the weights, evidence gaps, posting text and links to your code. Use **Newest first** to see the full catalog, including year mismatches.
+
+For a job requiring SQL and PostgreSQL and preferring Flask, suppose you have level 1 in both database skills and no Flask evidence. Required coverage is 50% and preferred coverage is 0%. The score rounds (50 × 60 + 0 × 25) / 85 to **35%**. If the posting had no preferred skills, required coverage would carry the entire score. The planned semantic comparison has no live input yet.
+
+**0%** means at least one listed skill can be assessed and the passport currently shows no credit. **Unranked** can mean the posting has no clear skill priorities, all listed skills are outside the passport, or a warning or eligibility restriction applies. An expired private import also stays unranked. A score measures documented skill evidence. It cannot predict hiring outcomes.
+
+**Year matches** checks an explicit single graduation year only. **Check eligibility** keeps uncertain cases visible, including preferences, ranges and missing profile data. A plain “Class of 2027” stays uncertain. “Class of 2027 only” can rule out a student graduating in 2028. Always check other conditions, such as degree, work authorization and experience, on the employer's page.
+
+[ranking.py](api/ranking.py) calculates scores per request and sorts before pagination. [job-fit.tsx](web/app/job-fit.tsx) explains them. A profile year change, completed sync, project removal or evidence decision refreshes dashboard rankings. Private imports stay separate from the public openings dashboard.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

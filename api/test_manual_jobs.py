@@ -9,7 +9,7 @@ from test_jobs import sample
 from jobs import store_posting
 
 EXAMPLE = dict(description="Backend Intern\nCompany: Example\nLocation: Pune\nClass of 2027\n"
-               "0–1 years of experience\nWork mode: hybrid\nPay a registration fee.",
+               "0–1 years of experience\nWork mode: hybrid\nPython required\nPay a registration fee.",
                source_url="https://example.org/jobs/23?utm_source=mail")
 
 
@@ -33,6 +33,7 @@ class ImportTest(SignedInCase):
         self.assertEqual(task["result"]["job_id"], result["job_id"])
         self.assertNotIn("registration", str(task))
         path = "/api/v1/imports/" + result["job_id"]
+        self.assertEqual(self.client.get(path).json()["skill_requirements"][0]["slug"], "python")
         row, = self.client.get("/api/v1/imports").json()["items"]
         self.assertNotIn("description", row)
         detail = self.client.get(path).json()

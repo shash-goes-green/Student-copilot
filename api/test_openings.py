@@ -40,6 +40,9 @@ class OpeningTest(SignedInCase):
         row, = self.client.get(URL + "?employer=Team&provider=lever&role=engi&location=beng").json()["items"]
         self.assertTrue(row["sources"][0]["last_seen"])
         self.assertIn("Python", self.client.get(URL + "/" + row["id"]).json()["description"])
+        self.assertNotIn("skill_requirements", row)
+        skills = self.client.get(URL + "/" + row["id"]).json()["skill_requirements"]
+        self.assertIn("python", [s["slug"] for s in skills])
         self.assertEqual(self.client.get(URL + "?employer=Team&provider=greenhouse").json()["total"], 0)
         self.assertEqual(self.client.get(URL + "?provider=other").status_code, 422)
         with patch("greenhouse.download", return_value={}), self.assertLogs("greenhouse"):

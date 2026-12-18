@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from sqlalchemy.orm import Session
 
-from database import Job, JobSource, get_session
+from database import Job, JobSource, JobRequirement, Skill, get_session
+from skill_rules_v1 import CATALOG, extract as extract_skills
 from identity import authenticated
 from job_signals import extract
 
@@ -72,6 +73,7 @@ def store_posting(db: Session, posting: Posting, *, owner: UUID | None = None):
     now = datetime.now(timezone.utc)
     source = db.scalar(sa.select(JobSource).where(
         JobSource.provider == posting.provider, JobSource.external_key == key).with_for_update())
+    refresh_skills = source is None
     if source is None:
         job = Job(id=uuid4(), user_id=owner, **fields)
         job.sources.append(JobSource(id=uuid4(), provider=posting.provider, external_key=key,
@@ -82,6 +84,7 @@ def store_posting(db: Session, posting: Posting, *, owner: UUID | None = None):
         if job is None:
             raise ValueError("Source ownership mismatch")
         changed = source.url != url
+        refresh_skills = (job.title, job.description) != (posting.title, posting.description)
         for name, value in fields.items():
             old = getattr(job, name)
             if (utc(old) if name == "deadline" else old) != value:
@@ -91,7 +94,21 @@ def store_posting(db: Session, posting: Posting, *, owner: UUID | None = None):
             job.revision += 1
         source.url, source.last_seen = url, now
     db.flush()
+    if refresh_skills:
+        if source is not None:
+            db.execute(sa.delete(JobRequirement).where(JobRequirement.job_id == job.id))
+        for slug, values in extract_skills(job.title, job.description).items():
+            db.add(JobRequirement(job_id=job.id, skill_id=CATALOG[slug]["id"], **values))
+        db.flush()
     return job
+
+
+def skill_requirements(db, job_id):
+    """Call only after authorizing the job detail request."""
+    r = JobRequirement
+    query = (sa.select(Skill.slug, Skill.name, Skill.category, r.priority, r.original_text, r.source, r.line)
+             .join_from(r, Skill).where(r.job_id == job_id).order_by(Skill.name))
+    return [dict(row) for row in db.execute(query).mappings()]
 
 
 def active(owner, now=None):
@@ -175,4 +192,5 @@ def detail(job_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_
     aliases, uncertain, _ = group_duplicates(db.scalars(duplicates(now))) if job.user_id is None else ({}, set(), set())
     return dict(**summary(job, aliases, uncertain), description=job.description, experience=job.experience,
                 eligibility_criteria=job.eligibility, apply_type=job.apply_type,
+                skill_requirements=skill_requirements(db, job.id),
                 source_url=job.sources[0].url if job.sources else None)

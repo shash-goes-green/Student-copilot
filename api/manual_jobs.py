@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, defer
 from database import Job, JobSource, Task, User, get_session
 from identity import authenticated, limit
 from job_signals import for_student
-from jobs import Posting, store_posting, utc
+from jobs import Posting, skill_requirements, store_posting, utc
 
 router = APIRouter(prefix="/api/v1")
 
@@ -126,7 +126,8 @@ def detail(job_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_
     job = db.scalar(private(user.id).where(Job.id == job_id))
     if job is None:
         raise HTTPException(404, "Import unavailable")
-    return dict(**describe(job, user.grad_year), description=job.description)
+    return dict(**describe(job, user.grad_year), description=job.description,
+                skill_requirements=skill_requirements(db, job.id))
 
 
 @router.delete("/imports/{job_id}", status_code=204)

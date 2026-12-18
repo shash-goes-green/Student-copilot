@@ -105,6 +105,27 @@ class Job(Base):
     sources = relationship("JobSource", lazy="selectin", order_by="JobSource.created_at")
 
 
+class Skill(Base):
+    __tablename__ = "skills"
+    id = sa.Column(sa.Uuid, primary_key=True)
+    slug = sa.Column(sa.Text, unique=True, nullable=False)
+    name = sa.Column(sa.Text, nullable=False)
+    category = sa.Column(sa.Text, nullable=False)
+    aliases = sa.Column(sa.JSON, nullable=False)
+
+
+class JobRequirement(Base):
+    __tablename__ = "requirements"
+    __table_args__ = (sa.CheckConstraint("priority IN ('required','preferred','mentioned')",
+                                         name="ck_requirement_priority"),)
+    job_id = sa.Column(sa.Uuid, sa.ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    skill_id = sa.Column(sa.Uuid, sa.ForeignKey("skills.id"), primary_key=True)
+    priority = sa.Column(sa.Text, nullable=False)
+    original_text = sa.Column(sa.Text, nullable=False)
+    source = sa.Column(sa.Text, nullable=False)
+    line = sa.Column(sa.Integer, nullable=False)
+
+
 class JobSource(Base):
     __tablename__ = "sources"
     __table_args__ = (
@@ -175,6 +196,8 @@ def ready():
                AND to_regclass('public.tasks') IS NOT NULL
                AND to_regclass('public.evidence') IS NOT NULL
                AND to_regclass('public.jobs') IS NOT NULL
+               AND to_regclass('public.skills') IS NOT NULL
+               AND to_regclass('public.requirements') IS NOT NULL
                AND EXISTS (SELECT 1 FROM information_schema.columns
                            WHERE table_schema='public' AND table_name='jobs' AND column_name='signals')
                AND to_regclass('public.sources') IS NOT NULL

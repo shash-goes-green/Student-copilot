@@ -11,7 +11,7 @@ from database import Job, User, get_session
 from job_signals import for_student
 from feeds import boards
 from identity import authenticated
-from jobs import active, group_duplicates, summary, utc
+from jobs import active, group_duplicates, skill_requirements, summary, utc
 
 router = APIRouter(prefix="/api/v1/openings", dependencies=[Depends(authenticated)])
 
@@ -94,5 +94,6 @@ def opening(job_id: UUID, db: Session = Depends(get_session), year: int | None =
     for job in jobs:
         if job.id == job_id:
             return dict(**card(job, aliases, uncertain, year), description=job.description,
+                        skill_requirements=skill_requirements(db, job.id),
                         experience=job.experience, eligibility_criteria=job.eligibility)
     raise HTTPException(404, "Opening no longer available")

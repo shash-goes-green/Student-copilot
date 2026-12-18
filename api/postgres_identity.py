@@ -51,12 +51,17 @@ class TemporaryJobs(TemporaryTables):
     def setup_database(self):
         super().setup_database()
         conn = self.db.connection()
-        for name in ("jobs", "sources"):
+        for name in ("jobs", "sources", "skills", "requirements"):
             conn.exec_driver_sql(f"CREATE TEMP TABLE {name} (LIKE public.{name} INCLUDING ALL) ON COMMIT DROP")
+        conn.exec_driver_sql("INSERT INTO pg_temp.skills SELECT * FROM public.skills")
         conn.exec_driver_sql("ALTER TABLE pg_temp.jobs ADD FOREIGN KEY (user_id) "
                              "REFERENCES pg_temp.users(id) ON DELETE CASCADE")
         conn.exec_driver_sql("ALTER TABLE pg_temp.sources ADD FOREIGN KEY (job_id) "
                              "REFERENCES pg_temp.jobs(id) ON DELETE CASCADE")
+        conn.exec_driver_sql("ALTER TABLE pg_temp.requirements ADD FOREIGN KEY (job_id) "
+                             "REFERENCES pg_temp.jobs(id) ON DELETE CASCADE")
+        conn.exec_driver_sql("ALTER TABLE pg_temp.requirements ADD FOREIGN KEY (skill_id) "
+                             "REFERENCES pg_temp.skills(id)")
 
 
 class PostgreSQLJobTest(TemporaryJobs, test_jobs.JobTest):

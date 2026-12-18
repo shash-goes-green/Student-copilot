@@ -28,6 +28,19 @@ class JobTest(SignedInCase):
         self.db.commit()
         return str(job.id)
 
+    def test_skill_refresh(self):
+        first = self.save(description="Required: JS, SQL")
+        self.assertEqual(first, self.save(description="Required: JS, SQL"))
+        def read():
+            return self.client.get(URL + "/" + first).json()["skill_requirements"]
+        self.assertEqual([r["slug"] for r in read()], ["javascript", "sql"])
+        self.save(description="Postgres preferred")
+        self.assertEqual(read(), [dict(slug="postgresql", name="PostgreSQL", category="Databases",
+                                      priority="preferred", original_text="Postgres preferred",
+                                      source="description", line=1)])
+        self.save()
+        self.assertEqual(read(), [])
+
     def test_repeat_refresh_and_board_identity(self):
         first = self.save(deadline="2099-03-01T05:30:00+05:30")
         self.assertEqual(first, self.save(board="demo", title="Backend Intern", deadline="2099-03-01T00:00:00Z"))

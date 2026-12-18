@@ -14,6 +14,21 @@ from main import app
 
 
 class StorageTest(unittest.TestCase):
+    def test_existing_job_skills(self):
+        config = Config(str(Path(__file__).with_name("alembic.ini")))
+        with sa.create_engine("sqlite://").begin() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0010_job_signals")
+            conn.execute(sa.text("INSERT INTO jobs (id,title,employer,description,eligibility,status,apply_type) "
+                                 "VALUES (:id,'Intern','Demo','Required: JS','{}','open','unknown')"),
+                         dict(id=uuid4().hex))
+            command.upgrade(config, "head")
+            self.assertEqual(conn.exec_driver_sql("SELECT slug, priority FROM skills s JOIN requirements r "
+                                                  "ON s.id=r.skill_id").one(), ("javascript", "required"))
+            conn.exec_driver_sql("DELETE FROM jobs")
+            self.assertEqual(conn.exec_driver_sql("SELECT count(*) FROM requirements").scalar(), 0)
+
     def test_existing_profiles_survive_role_upgrade(self):
         config = Config(str(Path(__file__).with_name("alembic.ini")))
         with sa.create_engine("sqlite://").begin() as conn:

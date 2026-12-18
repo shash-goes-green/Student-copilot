@@ -77,6 +77,41 @@ class OpeningTest(SignedInCase):
         self.assertEqual(self.client.get(path).json()["total"], 0)
         self.assertEqual(self.client.get(URL).json()["items"][0]["signals"]["years"], [])
 
+    def test_rank_before_pagination_and_filter_year(self):
+        descriptions = ["Required: Python\nClass of 2027 only", "Required: Python\nClass of 2026 only",
+                        "Preferred: SQL\nClass of 2026", "Required: Docker", "Our stack: Python",
+                        "Required: Python\nPay a registration fee"]
+        posts = [dict(post(i), text=f"Developer {i}", descriptionPlain=description, lists=[])
+                 for i, description in enumerate(descriptions, 1)]
+        with patch("feeds.read_json", return_value=posts):
+            self.assertEqual(lever.refresh(self.db), {"team": 6})
+        user = self.db.scalar(sa.select(User))
+        user.grad_year = 2027
+        self.db.commit()
+        ratings = [dict(slug="python", level=1, evidence=[dict(project="private/demo", url="private", test=None)])]
+        with patch("matching.summarize", return_value={"ratings": ratings}) as calls:
+            first = self.client.get(URL + "?limit=1").json()
+            self.assertEqual(calls.call_count, 1)
+            self.assertEqual((first["total"], first["ranked_count"], first["next_cursor"]), (5, 2, 2))
+            self.assertNotIn("private/demo", str(first))
+            top, = first["items"]
+            self.assertEqual((top["title"], top["score"], top["eligibility"]), ("Developer 1", 50, "pass"))
+            detail = self.client.get(URL + "/" + top["id"]).json()
+            self.assertEqual(detail["score"], top["score"])
+            second, = self.client.get(URL + "?limit=1&cursor=2").json()["items"]
+            self.assertEqual((second["score"], second["eligibility"]), (0, "unknown"))
+            self.assertEqual(self.client.get(URL + "?eligibility=unknown&ranked_only=true").json()["total"], 1)
+            self.assertEqual(self.client.get(URL + "?sort=newest").json()["total"], 6)
+            failed, = self.client.get(URL + "?eligibility=fail").json()["items"]
+            self.assertEqual((failed["score"], failed["required_year"]), (None, 2026))
+            self.assertEqual(self.client.get(URL + "?eligibility=pass").json()["total"], 1)
+            user.grad_year = 2026
+            self.db.commit()
+            changed, = self.client.get(URL + "?eligibility=pass").json()["items"]
+            self.assertEqual(changed["title"], "Developer 2")
+        self.assertEqual(self.client.get(URL + "?sort=fake").status_code, 422)
+        self.assertEqual(self.client.get(URL + "?eligibility=fake").status_code, 422)
+
     def test_link_identity_staleness_and_privacy(self):
         self.sync([1])
         path = URL + "/" + self.client.get(URL).json()["items"][0]["id"]

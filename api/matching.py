@@ -33,11 +33,15 @@ def compare(requirements, ratings):
     return result
 
 
+def passport_ratings(db, owner):
+    return summarize(support(db, owner))["ratings"]
+
+
 def job_skills(db, job_id, owner):
     R = JobRequirement
     query = (sa.select(Skill.slug, Skill.name, Skill.category, R.priority, R.original_text, R.source, R.line)
              .join_from(R, Skill).where(R.job_id == job_id).order_by(Skill.name))
     rows = [dict(row) for row in db.execute(query).mappings()]
     needs_passport = any(row["priority"] != "mentioned" and row["slug"] in SKILLS for row in rows)
-    ratings = summarize(support(db, owner))["ratings"] if needs_passport else []
+    ratings = passport_ratings(db, owner) if needs_passport else []
     return dict(skill_requirements=rows, skill_match=compare(rows, ratings))

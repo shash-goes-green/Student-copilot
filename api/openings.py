@@ -12,7 +12,7 @@ from job_signals import for_student
 from feeds import boards
 from identity import authenticated
 from jobs import active, group_duplicates, summary, utc
-from matching import job_skills
+from ranking import Eligibility, Order, detail_match, ranked
 
 router = APIRouter(prefix="/api/v1/openings", dependencies=[Depends(authenticated)])
 
@@ -45,10 +45,6 @@ def catalog(db):
     return jobs, groups
 
 
-def graduation_year(auth=Depends(authenticated), db: Session = Depends(get_session)):
-    return db.get(User, auth[0].user_id).grad_year
-
-
 def card(job, aliases, uncertain, year):
     data = summary(job, aliases, uncertain)
     data["signals"] = for_student(job.signals, year)
@@ -67,7 +63,9 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
              db: Session = Depends(get_session),
              stage: Literal["internship", "entry"] | None = None,
              workplace: Literal["remote", "hybrid", "onsite"] | None = None,
-             year: int | None = Depends(graduation_year)):
+             sort: Order = "match", eligibility: Eligibility | None = None, ranked_only: bool = False,
+             auth=Depends(authenticated)):
+    user = db.get(User, auth[0].user_id)
     jobs, (aliases, uncertain, hidden) = catalog(db)
     role = " ".join(role.casefold().split())
     location = " ".join(location.casefold().split())
@@ -80,11 +78,13 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
         signals = job.signals or {}
         if (stage and signals.get("stage") != stage) or (workplace and signals.get("workplace") != workplace):
             continue
-        item = card(job, aliases, uncertain, year)
+        item = card(job, aliases, uncertain, user.grad_year)
         if not provider or any(link["provider"] == provider for link in item["sources"]):
-            results.append(item)
+            results.append((job, item))
+    results = ranked(db, results, user, sort, eligibility, ranked_only)
     start = (cursor - 1) * limit
     return dict(items=results[start:start+limit], total=len(results),
+                ranked_count=sum(item["score"] is not None for item in results),
                 employers=sorted({job.employer for job in jobs}, key=str.casefold),
                 next_cursor=cursor+1 if start+limit < len(results) else None)
 
@@ -96,6 +96,6 @@ def opening(job_id: UUID, db: Session = Depends(get_session), auth=Depends(authe
     for job in jobs:
         if job.id == job_id:
             return dict(**card(job, aliases, uncertain, user.grad_year), description=job.description,
-                        **job_skills(db, job.id, user.id),
+                        **detail_match(db, job, user),
                         experience=job.experience, eligibility_criteria=job.eligibility)
     raise HTTPException(404, "Opening no longer available")

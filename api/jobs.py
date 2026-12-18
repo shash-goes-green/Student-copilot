@@ -7,10 +7,10 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, field_validator
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
-from database import Job, JobSource, JobRequirement, get_session
-from matching import job_skills
+from database import Job, JobSource, JobRequirement, User, get_session
+from ranking import Eligibility, Order, detail_match, ranked
 from skill_rules_v1 import CATALOG, extract as extract_skills
 from identity import authenticated
 from job_signals import extract
@@ -153,12 +153,13 @@ def summary(job, aliases, uncertain):
     return dict(id=job.id, employer=job.employer, title=job.title, location=job.location,
                 employment_type=job.employment_type or (partner.employment_type if partner else None),
                 deadline=utc(job.deadline), possible_duplicate=job.id in uncertain,
-                eligibility="unknown", score=None, revision=job.revision,
+                revision=job.revision,
                 sources=[dict(provider=s.provider, url=s.url) for s in sources])
 
 
 @router.get("")
 def browse(cursor: int = Query(1, ge=1, le=1000000), limit: int = Query(20, ge=1, le=100),
+           sort: Order = "newest", eligibility: Eligibility | None = None, ranked_only: bool = False,
            role: str | None = Query(None, max_length=240), location: str | None = Query(None, max_length=500),
            auth=Depends(authenticated), db: Session = Depends(get_session)):
     now = datetime.now(timezone.utc)
@@ -170,10 +171,15 @@ def browse(cursor: int = Query(1, ge=1, le=1000000), limit: int = Query(20, ge=1
     for column, term in ((Job.title, role), (Job.location, location)):
         if term and term.strip():
             query = query.where(column.icontains(" ".join(term.split()), autoescape=True))
-    query = query.order_by(Job.created_at.desc(), Job.id).offset((cursor - 1) * limit).limit(limit + 1)
-    rows = db.scalars(query).all()
-    return dict(items=[summary(row, aliases, uncertain) for row in rows[:limit]],
-                next_cursor=cursor+1 if len(rows) > limit else None)
+    query = query.options(defer(Job.description)).order_by(Job.created_at.desc(), Job.id)
+    start = (cursor - 1) * limit
+    if sort == "newest" and not eligibility and not ranked_only:
+        query = query.offset(start).limit(limit + 1)
+        start = 0
+    pairs = [(row, summary(row, aliases, uncertain)) for row in db.scalars(query)]
+    rows = ranked(db, pairs, db.get(User, auth[0].user_id), sort, eligibility, ranked_only)
+    return dict(items=rows[start:start+limit],
+                next_cursor=cursor+1 if len(rows) > start+limit else None)
 
 
 @router.get("/{job_id}")
@@ -185,5 +191,5 @@ def detail(job_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_
     aliases, uncertain, _ = group_duplicates(db.scalars(duplicates(now))) if job.user_id is None else ({}, set(), set())
     return dict(**summary(job, aliases, uncertain), description=job.description, experience=job.experience,
                 eligibility_criteria=job.eligibility, apply_type=job.apply_type,
-                **job_skills(db, job.id, auth[0].user_id),
+                **detail_match(db, job, db.get(User, auth[0].user_id)),
                 source_url=job.sources[0].url if job.sources else None)

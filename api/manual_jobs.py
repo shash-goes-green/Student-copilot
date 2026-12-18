@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
@@ -14,7 +15,7 @@ from database import Job, JobSource, Task, User, get_session
 from identity import authenticated, limit
 from job_signals import for_student
 from jobs import Posting, store_posting, utc
-from matching import job_skills
+from ranking import detail_match
 
 router = APIRouter(prefix="/api/v1")
 
@@ -127,8 +128,10 @@ def detail(job_id: UUID, auth=Depends(authenticated), db: Session = Depends(get_
     job = db.scalar(private(user.id).where(Job.id == job_id))
     if job is None:
         raise HTTPException(404, "Import unavailable")
-    return dict(**describe(job, user.grad_year), description=job.description,
-                **job_skills(db, job.id, user.id))
+    match = detail_match(db, job, user)
+    if job.deadline and utc(job.deadline) <= datetime.now(timezone.utc):
+        match.update(score=None, unranked_reason="expired")
+    return {**describe(job, user.grad_year), "description": job.description, **match}
 
 
 @router.delete("/imports/{job_id}", status_code=204)

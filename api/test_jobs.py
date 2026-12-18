@@ -46,7 +46,8 @@ class JobTest(SignedInCase):
         item, = match["required"]["items"]
         self.assertIn("student/private-check", item["citation"]["url"])
         self.assertEqual(match["preferred"]["coverage"], 0)
-        self.assertIsNone(response.json()["score"])
+        self.assertEqual(response.json()["score"], 35)
+        self.assertEqual(self.client.get(URL + "?sort=match").json()["items"][0]["score"], 35)
         url = "/api/v1/evidence/" + str(row.id)
         for excluded in (True, False):
             self.assertEqual(self.client.patch(url, headers=self.headers, json={"excluded": excluded}).status_code, 200)
@@ -57,6 +58,7 @@ class JobTest(SignedInCase):
         self.login()
         other = self.client.get(path + "?user_id=" + str(self.owner))
         self.assertNotIn("private-check", other.text)
+        self.assertEqual(other.json()["score"], 0)
         self.assertEqual(other.json()["skill_match"]["required"]["coverage"], 0)
 
     def test_skill_refresh(self):

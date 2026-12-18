@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { date, Requirements, type Signals, useRead } from "./openings";
 import { SkillRequirements, type JobSkills } from "./skill-requirements";
+import { JobFit, type Fit } from "./job-fit";
 
 type Saved = {
   id: string; title: string; employer: string; location: string | null;
@@ -11,7 +12,7 @@ type Saved = {
 type Page = { items: Saved[]; total: number; next_cursor: number | null };
 const root = "/api/v1/imports";
 
-type Details = Saved & JobSkills & { description: string };
+type Details = Saved & JobSkills & Fit & { description: string };
 
 export function PrivateDetails({ job }: { job: Details }) {
   const link = job.source_url ? new URL(job.source_url) : null;
@@ -21,6 +22,7 @@ export function PrivateDetails({ job }: { job: Details }) {
     <p>{job.deadline ? (Date.parse(job.deadline) <= Date.now() ? "Deadline passed · " : "Deadline · ") +
       date(job.deadline) : "No deadline entered"}</p>
     <Requirements signals={job.signals} details />
+    <JobFit job={job} details />
     <SkillRequirements job={job} />
     <div className="job-apply">
       <strong>Private import · Unverified</strong>

@@ -1,5 +1,6 @@
 "use client";
 import { SkillRequirements, type JobSkills } from "./skill-requirements";
+import { JobFit, type Fit } from "./job-fit";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -12,14 +13,14 @@ export type Signals = {
   warnings: { payment?: string; credentials?: string };
 };
 type Source = { provider: keyof typeof providers; url: string; last_seen: string };
-type Job = {
+type Job = Fit & {
   id: string; title: string; employer: string; location: string | null;
   employment_type: string | null; deadline: string | null; possible_duplicate: boolean;
   sources: Source[];
   signals?: Signals;
 };
 type Details = Job & JobSkills & { description: string; experience: string | null };
-type Page = { items: Job[]; total: number; employers: string[]; next_cursor: number | null };
+type Page = { items: Job[]; total: number; ranked_count: number; employers: string[]; next_cursor: number | null };
 const root = "/api/v1/openings";
 const size = 6;
 
@@ -35,7 +36,7 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json();
 }
 
-export function useRead<T>(path: string) {
+export function useRead<T>(path: string, revision = "") {
   const [state, setState] = useState<{ path: string; data?: T; error?: string }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -48,7 +49,7 @@ export function useRead<T>(path: string) {
         "Couldn’t connect. Check your network and try again." : error.message });
     });
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, revision]);
   return { ...(state?.path === path ? state : {}), retry: () => {
     setState(undefined);
     setAttempt(n => n + 1);
@@ -86,6 +87,7 @@ function JobTitle({ job, details = false }: { job: Job; details?: boolean }) {
     <div className="job-company"><span aria-hidden="true">{job.employer[0]}</span>{job.employer}</div>
     <h3>{job.title}</h3>
     <p>{job.location || "Location unspecified"}{job.employment_type && " · " + job.employment_type}</p>
+    <JobFit job={job} details={details} />
     {job.signals && <Requirements signals={job.signals} details={details} />}
     {job.possible_duplicate && <p className="job-warning">Possible duplicate · Compare both postings before applying.</p>}
   </>;
@@ -135,13 +137,13 @@ function JobDialog({ id, close }: { id: string; close: () => void }) {
   </dialog>;
 }
 
-export default function Openings() {
+export default function Openings({ revision }: { revision: string }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [id, setId] = useState("");
   const [companies, setCompanies] = useState<string[]>([]);
   const results = useRef<HTMLDivElement>(null);
-  const { data, error, retry } = useRead<Page>(root + "?limit=" + size + "&cursor=" + page + query);
+  const { data, error, retry } = useRead<Page>(root + "?limit=" + size + "&cursor=" + page + query, revision);
   useEffect(() => { if (data) setCompanies(data.employers); }, [data]);
 
   function move(number: number) {
@@ -155,7 +157,7 @@ export default function Openings() {
       <h2 id="openings-heading">Job openings</h2>
       <button className="quiet" onClick={retry}>Refresh results</button>
     </div>
-    <p>Listed on employer boards within the past 24 hours. All experience levels are included.</p>
+    <p>Listed on employer boards within the past 24 hours. The default order shows your best skill matches first.</p>
     <form role="search" aria-label="Search job openings" onSubmit={event => {
       event.preventDefault();
       const filters = new URLSearchParams();
@@ -177,14 +179,23 @@ export default function Openings() {
       <label>Work mode<select name="workplace"><option value="">All work modes</option>
         <option value="remote">Remote</option><option value="hybrid">Hybrid</option>
         <option value="onsite">On-site</option></select></label>
+      <label>Order<select name="sort"><option value="match">Best skill fit</option>
+        <option value="newest">Newest first</option></select></label>
+      <label>Graduation requirement<select name="eligibility"><option value="">Use order settings</option>
+        <option value="pass">Year matches</option><option value="unknown">Needs review</option>
+        <option value="fail">Year mismatch</option></select></label>
+      <label>Scoring<select name="ranked_only"><option value="">Include unranked</option>
+        <option value="true">Scored jobs only</option></select></label>
       <button type="submit" className="primary">Search</button>
       <button type="reset" className="quiet">Clear</button>
     </form>
-    <p className="job-hint">Labels come from the posting. Leave filters open to include roles with unclear requirements.</p>
+    <p className="job-hint">Best skill fit hides confirmed year mismatches by default. Newest first includes them.
+      Check eligibility means the graduation requirement is uncertain. Open a job to see the calculation.</p>
     <div tabIndex={-1} ref={results} className="job-results">
       {error ? <p role="alert">{error} <button className="quiet" onClick={retry}>Retry</button></p> :
       !data ? <p role="status">Finding openings…</p> : <>
         <p role="status">{data.total} {data.total === 1 ? "opening" : "openings"}
+          {data.ranked_count != null && " · " + data.ranked_count + " scored"}
           {data.items.length > 0 && " · Page " + page + " of " + Math.ceil(data.total / size)}</p>
         {!data.items.length && <p>{query ? "No matching openings. Try fewer filters." :
           "No current openings on this page. Refresh or check back after the next board update."}</p>}

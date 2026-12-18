@@ -30,8 +30,9 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const url = new URL("/api/v1/" + path, process.env.API_ORIGIN || "http://127.0.0.1:8000");
   if (path === "auth/github/callback") url.search = request.nextUrl.search;
   if (request.method === "GET" && ["repos", "jobs", "openings", "imports"].includes(path)) {
-    const filters = path === "openings" ? ["role", "location", "employer", "provider", "stage", "workplace"] :
-      path === "jobs" ? ["role", "location"] : path === "repos" ? ["selected"] : [];
+    const jobs = ["role", "location", "sort", "eligibility", "ranked_only"];
+    const filters = path === "openings" ? [...jobs, "employer", "provider", "stage", "workplace"] :
+      path === "jobs" ? jobs : path === "repos" ? ["selected"] : [];
     for (const key of ["cursor", "limit", ...filters]) {
       const value = request.nextUrl.searchParams.get(key);
       if (value !== null) url.searchParams.set(key, value);

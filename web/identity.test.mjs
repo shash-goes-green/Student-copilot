@@ -107,6 +107,8 @@ test("Next forwards OAuth redirects, both cookies and authenticated writes", {ti
   assert.equal((await call(job, { method: "PATCH" })).status, 404);
   await call("openings?role=Intern&location=Pune&employer=Team&provider=lever&stage=internship&workplace=remote&year=2030&user_id=other");
   assert.equal(requests.at(-1).url, "/api/v1/openings?role=Intern&location=Pune&employer=Team&provider=lever&stage=internship&workplace=remote");
+  await call("openings?sort=match&eligibility=unknown&ranked_only=true&score=100&user_id=other");
+  assert.equal(requests.at(-1).url, "/api/v1/openings?sort=match&eligibility=unknown&ranked_only=true");
   const opening = job.replace("jobs/", "openings/");
   await call(opening + "?url=fake");
   assert.equal(requests.at(-1).url, "/api/v1/" + opening);

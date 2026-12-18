@@ -275,8 +275,12 @@ function SkillRatings({ busy, decide, decision }: Controls & { decision: string 
   </section>;
 }
 
-export default function Projects({ csrf }: { csrf: string }) {
+export default function Projects({ csrf, onEvidenceChange }: { csrf: string; onEvidenceChange: () => void }) {
   const [revision, setRevision] = useState(0);
+  function refreshEvidence() {
+    setRevision(n => n + 1);
+    onEvidenceChange();
+  }
   const [decision, setDecision] = useState("");
   const [view, setView] = useState<View>();
   const [page, setPage] = useState<Page>();
@@ -299,7 +303,7 @@ export default function Projects({ csrf }: { csrf: string }) {
         return;
       }
       setDecision(item.excluded ? "Evidence restored." : "Evidence excluded. Open Excluded evidence to restore it.");
-      setRevision(n => n + 1);
+      refreshEvidence();
       if (view) await load(view, cursor);
     } catch {
       setDecision("Couldn’t confirm the change. Refresh ratings to check.");
@@ -342,7 +346,7 @@ export default function Projects({ csrf }: { csrf: string }) {
           return setMessage(problems[task.error_code] ?? "Sync failed. Try again when GitHub is available.");
         }
         if (task.state === "succeeded") {
-          setRevision(n => n + 1);
+          refreshEvidence();
           const result = task.result[0];
           const summary = result.head_sha === result.previous_sha ? "Already up to date." :
             result.previous_sha ? result.added + " added, " + result.modified + " modified, " + result.removed + " removed." :
@@ -397,7 +401,7 @@ export default function Projects({ csrf }: { csrf: string }) {
         body: remove ? undefined : JSON.stringify({ name: repo.full_name.split("/")[1] }),
       });
       if (!response.ok) return setMessage(failure(response));
-      if (remove) setRevision(n => n + 1);
+      if (remove) refreshEvidence();
       if (view === "saved") {
         await load("saved", page.items.length === 1 && cursor > 1 ? cursor - 1 : cursor);
         return;

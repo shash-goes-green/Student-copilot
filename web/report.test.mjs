@@ -68,6 +68,20 @@ test("passport comparison distinguishes partial, unsupported and absent evidence
   assert.doesNotMatch(html, /0% evidence coverage/);
 });
 
+test("cards and details explain scores, zero evidence and excluded years", () => {
+  const job = {title: "Developer", employer: "Demo", sources: [], score: 35, eligibility: "unknown",
+    gaps: ["fastapi", "sql"], breakdown: {required: .5, preferred: 0, semantic: null}};
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /35% skill fit.*Check eligibility.*FastAPI, SQL.*50% coverage × 60\/85.*0% coverage × 25\/85/);
+  const card = renderToStaticMarkup(createElement(JobCard, {job: {...job, score: 0}}));
+  assert.match(card, /0% skill fit/);
+  assert.doesNotMatch(card, /Unranked/);
+  const failed = renderToStaticMarkup(createElement(JobCard, {job: {...job, score: null, eligibility: "fail",
+    required_year: 2026, unranked_reason: "graduation_year"}}));
+  assert.match(failed, /Unranked.*Year mismatch.*2026/);
+  assert.doesNotMatch(failed, /% skill fit/);
+});
+
 test("job cards show source freshness and warn about possible duplicates", () => {
   const job = { title: "Engineer", employer: "Team", possible_duplicate: true,
     sources: [{ provider: "lever", url: "https://jobs.lever.co/team/abc", last_seen: "2026-01-01T12:00:00Z" }] };

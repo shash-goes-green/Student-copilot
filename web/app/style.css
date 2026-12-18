@@ -19,6 +19,14 @@ p { margin: 8px 0 0; color: #4b615a; }
 .projects { margin-top: 22px; }
 .dashboard-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; }
 .dashboard-links a { text-underline-offset: 4px; }
+.job-fit { background: #e6f1eb; color: #17483e; border-radius: 10px; padding: 12px 14px; margin: 12px 0;
+  font-size: .92rem; overflow-wrap: anywhere; }
+.job-fit .fit-heading { display: flex; gap: 5px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.fit-heading strong { font-size: 1.04rem; }
+.fit-heading span { font-size: .87rem; }
+.job-fit meter { display: block; width: 100%; height: 14px; margin-top: 6px; }
+.job-fit p { margin: 6px 0 0; line-height: 1.45; }
+.job-fit h4 { margin: 14px 0 4px; }
 .job-browser { margin-bottom: 22px; }
 .imports { margin-bottom: 18px; }
 .imports summary { color: #155844; font-weight: 650; cursor: pointer; }

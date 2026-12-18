@@ -19,6 +19,7 @@ type Profile = {
 
 export default function Account() {
   const [student, setStudent] = useState<Profile | null>();
+  const [evidenceRevision, setEvidenceRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -129,7 +130,7 @@ export default function Account() {
     <p role="status">{message}</p>
 
     {dashboard && student && <Imports csrf={student.csrf_token} />}
-    {dashboard && <Openings />}
+    {dashboard && <Openings revision={student?.grad_year + "-" + evidenceRevision} />}
     {student && (dashboard ?
       <section className="panel" id="profile">
         <div className="row"><h2>Your profile</h2>
@@ -169,6 +170,6 @@ export default function Account() {
         {editing && <button className="quiet" type="button" onClick={() => { setMessage(""); setEditing(false); }}>Cancel</button>}
       </fieldset>
     </form>)}
-    {student && !editing && <Projects csrf={student.csrf_token} />}
+    {student && !editing && <Projects csrf={student.csrf_token} onEvidenceChange={() => setEvidenceRevision(n => n + 1)} />}
   </>;
 }

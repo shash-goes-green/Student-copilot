@@ -173,7 +173,7 @@ def inspect_change(user, root, parents, source, bodies, head_files):
 
 def file_history(user, root, head, report, bodies, files, previous):
     # A file can return to an earlier blob after edits. Cache history by revision only.
-    sources = [s for s in report["sources"] if s["kind"] == "import" and s["technologies"]
+    sources = [s for s in report["sources"] if s["kind"] == "import"
                and not is_test(s["path"])]
     sources.sort(key=lambda s: not {"FastAPI", "Flask"}.intersection(s["technologies"]))
     tests = [s for s in report["sources"] if is_test(s["path"])]
@@ -185,7 +185,7 @@ def file_history(user, root, head, report, bodies, files, previous):
     old_blobs = {s["path"]: s["sha"] for s in previous.get("sources", [])}
     checked_tests = {(e["path"], e["sha"], old_blobs.get(e["path"])): e["change"]
                      for e in previous.get("file_history", [])
-                     if e["status"] == "self" and "_checks" in e.get("change", {})}
+                     if previous.get("_python_checked") and e["status"] == "self" and "_checks" in e.get("change", {})}
     history = []
     blocked = False
     for source in sources[:HISTORY_LIMIT]:
@@ -193,7 +193,7 @@ def file_history(user, root, head, report, bodies, files, previous):
         prior = cached.get(path, {})
         summary = prior.get("change", {})
         retry = prior.get("status") == "self" and (
-            summary.get("kind") in (None, "unavailable") or
+            not previous.get("_python_checked") or summary.get("kind") in (None, "unavailable") or
             ("added" in summary and ("evidence" not in summary or
                                      (is_test(path) and "_checks" not in summary))))
         if prior and prior["status"] != "unavailable" and not retry:
@@ -288,7 +288,7 @@ def inspect_repo(user, repo):
         for source in report["sources"]:
             path = source["path"]
             if (source["kind"] == "import" and not is_test(path) and path not in bodies
-                    and {"FastAPI", "Flask"}.intersection(source["technologies"])):
+                    and (path in authors or {"FastAPI", "Flask"}.intersection(source["technologies"]))):
                 bodies[path] = read_blob(user, root, source["sha"])
     inventories = {}
     for path, body in bodies.items():
@@ -301,6 +301,7 @@ def inspect_repo(user, repo):
             links[fingerprint] = dict(path=entry["path"], sha=entry["sha"], line=check["line"],
                                       blob=files[entry["path"]], app=app, app_blob=files[app])
     report["_test_links"] = links
+    report["_python_checked"] = True
     legacy = []
     if repo.head_sha != head and not prior.get("evidence_synced"):
         # The first post-upgrade sync may already contain someone else's edit.

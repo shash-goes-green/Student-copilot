@@ -57,6 +57,18 @@ def assertion_key(expr, clients, responses):
     return request_key(status.value, clients)
 
 
+def function_assertion(expr, imports):
+    """Accept a direct call compared with a literal in a new test."""
+    if not (isinstance(expr, ast.Compare) and len(expr.ops) == 1 and isinstance(expr.ops[0], ast.Eq)
+            and isinstance(expr.comparators[0], ast.Constant)):
+        return None
+    call = expr.left
+    if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id in imports
+            and (call.args or call.keywords)):
+        module, name = imports[call.func.id]
+        return target(module.replace(".", "/") + ".py", name, "python", "function", "")
+
+
 def assertions(tree):
     # Rebinding the client or imported app at module scope makes attribution ambiguous.
     names = Counter()
@@ -100,7 +112,7 @@ def assertions(tree):
                     if binding:
                         local[name] = binding
                 elif isinstance(stmt, ast.Assert):
-                    key = assertion_key(stmt.test, local, responses)
+                    key = assertion_key(stmt.test, local, responses) or function_assertion(stmt.test, imports)
                     if key:
                         yield node.name, key, stmt.lineno
                 elif not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)):

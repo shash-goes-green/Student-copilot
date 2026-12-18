@@ -4,6 +4,22 @@ from contributions import compare_python
 
 
 class ContributionTest(unittest.TestCase):
+    def test_python_function_sample(self):
+        code = b"def clamp(value):\n    return value if value > 0 else 0"
+        for example in (code, b"def total(xs):\n    return sum(i for i in xs)",
+                        b"def valid(x):\n    if x:\n        return True\n    return False"):
+            self.assertEqual(compare_python(b"", example)["evidence"],
+                             [dict(skill="python", kind="function", line=1)])
+        for example in (b"import math", b"def stub(x): pass", b"def echo(x): return x",
+                        b"def wrap(x): return str(x)", b"def flag(x): return 1 if ready else 0",
+                        b"def x(y):\n    if y: print(y)", b"@decorator\n" + code,
+                        code.replace(b"clamp", b"test_clamp")):
+            self.assertEqual(compare_python(b"", example)["evidence"], [])
+        for changed in (b"# moved\n" + code, code.replace(b"clamp", b"other"),
+                        code.replace(b"> 0", b"> 1")):
+            self.assertEqual(compare_python(code, changed)["evidence"], [])
+        self.assertEqual(compare_python(b"", code, test_file=True)["evidence"], [])
+
     def test_new_fastapi_router_with_alias(self):
         base = b"from fastapi import APIRouter as Router\napi = Router()\n"
         code = base + b"@api.get('/internal')\nasync def private_name():\n    return {'ok': True}"

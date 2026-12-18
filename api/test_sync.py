@@ -273,6 +273,56 @@ class SyncTest(SignedInCase):
     def saved_routes(self):
         return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["saved_evidence"]
 
+    def test_python_peer_and_wrong_test(self):
+        files = {"calc.py": b"def cap(x): return x if x < 5 else 5",
+                 "test_calc.py": b"from other import cap\ndef test_cap(): assert cap(9) == 5"}
+        self.sync_passport(files, {"calc.py": ("b", 42), "test_calc.py": ("c", 42)})
+        rating, = self.client.get("/api/v1/skills").json()
+        self.assertEqual((rating["slug"], rating["level"]), ("python", 1))
+        self.assertIsNone(rating["evidence"][0]["test"])
+
+    def test_python_teammate_implementation(self):
+        files = {"calc.py": b"def cap(x): return x if x < 5 else 5",
+                 "test_calc.py": b"from calc import cap\ndef test_cap(): assert cap(9) == 5"}
+        self.sync_passport(files, {"calc.py": ("b", 77), "test_calc.py": ("c", 42)})
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
+
+    def test_python_without_imports_test_link_and_job_match(self):
+        from jobs import store_posting
+        from test_jobs import sample
+
+        code = b"def private_marker(value):\n    return value if value > 0 else 0"
+        check = b"from main import private_marker as clamp\ndef test_negative():\n    assert clamp(-1) == 0"
+        replies = snapshot("a", {"main.py": "1", "test_main.py": "2"})
+        for entry in replies[2][0]["tree"]:
+            entry["size"] = 100
+            replies.append(([dict(sha="a"*40, parents=[], author=dict(type="User", id=42))], False))
+        with patch("analysis.read_blob", side_effect=[code, check]):
+            self.assertEqual(self.run_job(replies, "python")["state"], "succeeded")
+        self.run_job(replies[:2], "repeat")
+        rating, = self.client.get("/api/v1/skills").json()
+        self.assertEqual((rating["slug"], rating["level"]), ("python", 2))
+        item, = rating["evidence"]
+        self.assertEqual((item["kind"], item["line"], item["test"]["line"]), ("function", 1, 3))
+        self.assertNotIn("private_marker", str(self.db.scalar(sa.select(Repository.analysis))))
+        job = store_posting(self.db, sample(description="Required: Python, SQL"))
+        self.db.commit()
+        path = "/api/v1/jobs/" + str(job.id)
+        def required():
+            return self.client.get(path).json()["skill_match"]["required"]
+        self.assertEqual(required()["coverage"], 0.5)
+        self.assertEqual(required()["items"][1]["state"], "unassessed")
+        for excluded in (True, False):
+            self.client.patch("/api/v1/evidence/" + item["id"], headers=self.headers, json={"excluded": excluded})
+            self.assertEqual(required()["coverage"], 0 if excluded else 0.5)
+        edited = snapshot("b", {"main.py": "3"})
+        edited[2][0]["tree"][0]["size"] = 100
+        edited.append(([dict(sha="b"*40, parents=[], author=dict(type="User", id=77))], False))
+        with patch("analysis.read_blob", return_value=code.replace(b"> 0", b"> 2")):
+            self.assertEqual(self.run_job(edited, "changed")["state"], "succeeded")
+        self.assertEqual(self.saved_routes(), [])
+        self.assertEqual(required()["coverage"], 0)
+
     def test_student_test_addition_repeat_and_removal(self):
         app = b"import flask\napp = flask.Flask(__name__)\n@app.get('/')\ndef index():\n    return 1"
         test = b"from main import app\ndef test_home():\n    c = app.test_client()\n    assert c.get('/').status_code == 200"

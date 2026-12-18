@@ -1,9 +1,10 @@
-"""Match saved citations to the current route inventory without saving source text."""
+"""Match saved citations to the current implementation without saving source text."""
 import ast
 import hashlib
 from uuid import uuid4
 
 from database import Evidence
+from python_evidence import index_functions
 from route_evidence import route_evidence
 from route_tests import is_test, target
 
@@ -12,7 +13,8 @@ def inventory(path, body, targets=None):
     if is_test(path):
         return {}
     routes, apps = {}, {}
-    route_evidence(ast.Module(body=[], type_ignores=[]), ast.parse(body.decode("utf-8-sig")),
+    tree = ast.parse(body.decode("utf-8-sig"))
+    route_evidence(ast.Module(body=[], type_ignores=[]), tree,
                    inventory=routes, targets=apps)
     fingerprints = {(skill, line): hashlib.sha256(
         "\0".join((path, skill, method, pattern)).encode("utf-8", "surrogatepass")
@@ -20,6 +22,11 @@ def inventory(path, body, targets=None):
     if targets is not None:
         for (skill, line), (name, method, pattern) in apps.items():
             targets[target(path, name, skill, method, pattern)] = fingerprints[skill, line]
+    try:
+        index_functions(path, tree, fingerprints, targets)
+    except RecursionError:
+        # A deeply nested expression can parse but exceed the AST serializer's limit.
+        pass
     return fingerprints
 
 
@@ -57,7 +64,8 @@ def reconcile(db, repo, prepared):
                 existing.add(fingerprint)
 
 
-def saved_routes(repo, *, include_excluded=False):
-    return [dict(id=row.id, skill=row.skill, kind="route", path=row.path, sha=row.sha, line=row.line)
+def saved_implementations(repo, *, include_excluded=False):
+    return [dict(id=row.id, skill=row.skill, kind="function" if row.skill == "python" else "route",
+                 path=row.path, sha=row.sha, line=row.line)
             for row in repo.evidence if (include_excluded or not row.excluded) and not is_test(row.path)
             and (repo.file_index or {}).get(row.path) == row.verified_blob]

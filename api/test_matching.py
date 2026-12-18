@@ -20,7 +20,7 @@ class ComparisonTest(unittest.TestCase):
                 api, python = group["items"]
                 self.assertEqual(api["state"], "partial" if level == 1 else "covered")
                 self.assertEqual(api["citation"]["test_url"], None if level == 1 else "test")
-                self.assertEqual(python["state"], "unassessed")
+                self.assertEqual(python["state"], "missing_evidence")
                 self.assertEqual(result["preferred"]["coverage"], 0)
                 self.assertEqual(result["preferred"]["items"][0]["state"], "missing_evidence")
 

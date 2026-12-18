@@ -11,7 +11,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from database import Repository, User, get_session
-from evidence import saved_routes
+from evidence import saved_implementations
 from identity import authenticated, limit as throttle
 
 router = APIRouter(prefix="/api/v1/repos")
@@ -51,7 +51,7 @@ def available(item, user):
 def summary(github_id, full_name, saved):
     analysis = saved.analysis if saved else None
     if analysis:
-        analysis = {k: v for k, v in analysis.items() if k not in ("evidence_synced", "_test_links")}
+        analysis = {k: v for k, v in analysis.items() if k not in ("evidence_synced", "_test_links", "_python_checked")}
         if "file_history" in analysis:
             analysis["file_history"] = [
                 {**entry, "change": {k: v for k, v in entry["change"].items() if k != "_checks"}}
@@ -60,7 +60,7 @@ def summary(github_id, full_name, saved):
                 selected=saved is not None, head_sha=saved.head_sha if saved else None,
                 synced_at=saved.synced_at if saved else None,
                 analysis=analysis,
-                saved_evidence=saved_routes(saved) if saved else [])
+                saved_evidence=saved_implementations(saved) if saved else [])
 
 
 @router.get("")

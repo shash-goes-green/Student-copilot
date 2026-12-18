@@ -3,6 +3,7 @@ import ast
 from collections import Counter
 
 from analysis import MAX_BYTES
+from python_evidence import additions
 from route_evidence import route_evidence
 from route_tests import new_assertions
 
@@ -41,7 +42,7 @@ def compare_python(before, after, *, test_file=False):
     try:
         old, previous, old_tree = structure(before)
         new, current, new_tree = structure(after)
-        evidence = [] if test_file else route_evidence(old_tree, new_tree)
+        evidence = [] if test_file else route_evidence(old_tree, new_tree) + additions(old_tree, new_tree)
         checks = new_assertions(old_tree, new_tree) if test_file else []
     except (ValueError, SyntaxError, RecursionError, OverflowError):
         return {"kind": "unreadable"}

@@ -39,10 +39,6 @@ class PostgreSQLRepositoryTest(TemporaryTables, test_repositories.RepositoryTest
     pass
 
 
-class PostgreSQLSyncTest(TemporaryTables, test_sync.SyncTest):
-    pass
-
-
 class PostgreSQLRatingTest(TemporaryTables, test_ratings.RatingTest):
     pass
 
@@ -62,6 +58,10 @@ class TemporaryJobs(TemporaryTables):
                              "REFERENCES pg_temp.jobs(id) ON DELETE CASCADE")
         conn.exec_driver_sql("ALTER TABLE pg_temp.requirements ADD FOREIGN KEY (skill_id) "
                              "REFERENCES pg_temp.skills(id)")
+
+
+class PostgreSQLSyncTest(TemporaryJobs, test_sync.SyncTest):
+    pass
 
 
 class PostgreSQLJobTest(TemporaryJobs, test_jobs.JobTest):

@@ -1,4 +1,4 @@
-"""Derive the signed-in student's current ratings from active route citations."""
+"""Derive the signed-in student's current ratings from active code citations."""
 from collections import defaultdict
 from urllib.parse import quote
 from uuid import UUID
@@ -9,11 +9,11 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy.orm import Session, joinedload
 
 from database import Evidence, Repository, User, get_session
-from evidence import saved_routes
+from evidence import saved_implementations
 from identity import authenticated
 
 router = APIRouter(prefix="/api/v1")
-SKILLS = {"fastapi": "FastAPI", "flask": "Flask"}
+SKILLS = {"fastapi": "FastAPI", "flask": "Flask", "python": "Python"}
 
 
 def rate(implemented, *, tested=frozenset(), reviewed=frozenset()):
@@ -39,7 +39,7 @@ def support(db, owner):
             continue
         rows = {row.id: row for row in repo.evidence}
         links = repo.analysis.get("_test_links", {})
-        for item in saved_routes(repo, include_excluded=True):
+        for item in saved_implementations(repo, include_excluded=True):
             if item["skill"] not in SKILLS:
                 continue
             path = quote(item["path"], safe="/")
@@ -71,7 +71,8 @@ def summarize(grouped):
         projects_by_skill[slug] = projects
         tested = {item["repo_id"] for item in items if item["test"]}
         level, confidence = rate(projects, tested=tested)
-        routes = "route" if len(items) == 1 else "routes"
+        noun = "function" if slug == "python" else "route"
+        routes = noun if len(items) == 1 else noun + "s"
         repos = "project" if len(projects) == 1 else "projects"
         tests = (f"Matching test code is linked to you in {len(tested)} "
                  f"{'project' if len(tested) == 1 else 'projects'}. Test results are unverified."

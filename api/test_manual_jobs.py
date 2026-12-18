@@ -39,7 +39,7 @@ class ImportTest(SignedInCase):
         detail = self.client.get(path).json()
         self.assertEqual((detail["title"], detail["employer"], detail["location"]), ("Backend Intern", "Example", "Pune"))
         self.assertEqual(detail["description"], EXAMPLE["description"])
-        self.assertEqual(detail["skill_match"]["required"]["items"][0]["state"], "unassessed")
+        self.assertEqual(detail["skill_match"]["required"]["items"][0]["state"], "missing_evidence")
         self.assertEqual(detail["signals"]["stage"], "internship")
         self.assertEqual(detail["signals"]["workplace"], "hybrid")
         self.assertEqual(detail["signals"]["year_check"], "listed")

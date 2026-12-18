@@ -11,7 +11,8 @@ from database import Job, User, get_session
 from job_signals import for_student
 from feeds import boards
 from identity import authenticated
-from jobs import active, group_duplicates, skill_requirements, summary, utc
+from jobs import active, group_duplicates, summary, utc
+from matching import job_skills
 
 router = APIRouter(prefix="/api/v1/openings", dependencies=[Depends(authenticated)])
 
@@ -89,11 +90,12 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
 
 
 @router.get("/{job_id}")
-def opening(job_id: UUID, db: Session = Depends(get_session), year: int | None = Depends(graduation_year)):
+def opening(job_id: UUID, db: Session = Depends(get_session), auth=Depends(authenticated)):
+    user = db.get(User, auth[0].user_id)
     jobs, (aliases, uncertain, _) = catalog(db)
     for job in jobs:
         if job.id == job_id:
-            return dict(**card(job, aliases, uncertain, year), description=job.description,
-                        skill_requirements=skill_requirements(db, job.id),
+            return dict(**card(job, aliases, uncertain, user.grad_year), description=job.description,
+                        **job_skills(db, job.id, user.id),
                         experience=job.experience, eligibility_criteria=job.eligibility)
     raise HTTPException(404, "Opening no longer available")

@@ -41,6 +41,8 @@ class OpeningTest(SignedInCase):
         self.assertTrue(row["sources"][0]["last_seen"])
         self.assertIn("Python", self.client.get(URL + "/" + row["id"]).json()["description"])
         self.assertNotIn("skill_requirements", row)
+        self.assertNotIn("skill_match", row)
+        self.assertIn("skill_match", self.client.get(URL + "/" + row["id"]).json())
         skills = self.client.get(URL + "/" + row["id"]).json()["skill_requirements"]
         self.assertIn("python", [s["slug"] for s in skills])
         self.assertEqual(self.client.get(URL + "?employer=Team&provider=greenhouse").json()["total"], 0)

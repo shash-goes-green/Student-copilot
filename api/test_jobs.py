@@ -4,7 +4,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from pydantic import ValidationError
 
-from database import Job, JobSource, User
+from database import Job, JobSource, User, Repository, Evidence
 from jobs import Posting, store_posting
 from test_identity import SignedInCase
 
@@ -27,6 +27,37 @@ class JobTest(SignedInCase):
         job = store_posting(self.db, sample(**changes), owner=owner)
         self.db.commit()
         return str(job.id)
+
+    def test_personal_coverage_on_shared_job(self):
+        path = URL + "/" + self.save(description="Required: FastAPI, FastAPI\nPreferred: Flask\nStack: Docker")
+        repo = Repository(id=uuid4(), user_id=self.owner, full_name="student/private-check",
+                          github_id=777, file_index={"main.py": "b"*40}, head_sha="c"*40,
+                          analysis={"fork": False})
+        self.db.add(repo)
+        self.db.flush()
+        row = Evidence(id=uuid4(), repo_id=repo.id, fingerprint="d"*64, skill="fastapi",
+                       path="main.py", sha="a"*40, line=7, verified_blob="b"*40)
+        self.db.add(row)
+        self.db.commit()
+        response = self.client.get(path)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        match = response.json()["skill_match"]
+        self.assertEqual(match["required"]["coverage"], 0.5)
+        item, = match["required"]["items"]
+        self.assertIn("student/private-check", item["citation"]["url"])
+        self.assertEqual(match["preferred"]["coverage"], 0)
+        self.assertIsNone(response.json()["score"])
+        url = "/api/v1/evidence/" + str(row.id)
+        for excluded in (True, False):
+            self.assertEqual(self.client.patch(url, headers=self.headers, json={"excluded": excluded}).status_code, 200)
+            current = self.client.get(path).json()["skill_match"]["required"]
+            self.assertEqual(current["coverage"], 0 if excluded else 0.5)
+        self.client = self.browser()
+        self.account(98, "other")
+        self.login()
+        other = self.client.get(path + "?user_id=" + str(self.owner))
+        self.assertNotIn("private-check", other.text)
+        self.assertEqual(other.json()["skill_match"]["required"]["coverage"], 0)
 
     def test_skill_refresh(self):
         first = self.save(description="Required: JS, SQL")

@@ -103,6 +103,16 @@ GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grou
 
 The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
 
+## Phase 5 · Day 30 · Database skills
+
+Project sources can have kind `query`. A successful SQL comparison returns `kind="sql_compared"` with counts of added and removed distinct SELECT structures. History evidence carries only skill, kind, line and feature labels. Example below.
+
+```json
+{"skill":"sql","kind":"query","line":2,"features":["aggregate","filter","grouping"]}
+```
+
+Saved evidence and ratings use `kind="query"` with slugs `sql` or `postgresql`. The same line can support separate decisions. Both skills are assessable in job details and currently limited to level 1. A level 1 rating contributes half a point. Absent evidence yields `missing_evidence`.
+
 ## Phase 5 · Day 29 · Python evidence
 
 After sync, project findings, saved evidence and rating citations can include `skill="python"` with `kind="function"`. FastAPI and Flask retain `kind="route"`. The existing skills, review and exclusion endpoints apply to both. A linked test identifies a static assertion. The app does not execute it. Job comparisons now treat Python as assessable, so a missing active citation yields `missing_evidence`. SQL and PostgreSQL remain `unassessed`.

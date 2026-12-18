@@ -517,6 +517,33 @@ def test_cap():
 
 **Limits.** Sync samples up to six files of at most 64 KiB each and checks the latest file commit for at most two paths. It can miss older work. It compares a regular commit with the same path in its parent, or a root commit with an empty baseline. Missing implementation paths in a parent, merges and ambiguous authorship cannot establish attribution. A GitHub author link cannot establish originality. The current rule targets undecorated, synchronous, top-level functions. It can miss methods and changes to existing functions. A rewritten body may invalidate earlier evidence.
 
+## Phase 5 · Day 30 · SQL and PostgreSQL evidence
+
+Day 29 assessed Python functions. Day 30 uses the same GitHub authorship checks on standalone SQL. Sync a selected project, open **Project technologies** and review **Latest file changes**. The passport links to the original query. You can exclude SQL and PostgreSQL attributions independently.
+
+This example counts applications per employer.
+
+```sql
+SELECT employer, count(*)
+FROM applications
+WHERE submitted_at IS NOT NULL
+GROUP BY employer;
+```
+
+The filter, aggregate and grouping support SQL. A join can also qualify. The example below selects each employer's latest application using a PostgreSQL dialect feature.
+
+```sql
+SELECT DISTINCT ON (employer) employer, submitted_at
+FROM applications
+ORDER BY employer, submitted_at DESC;
+```
+
+The second query can support SQL and PostgreSQL. Both skills link to the same implementation, counted once in the passport. DISTINCT ON and selected JSONB functions suggest PostgreSQL usage. They cannot verify the actual engine.
+
+[The detector](api/sql_evidence.py) uses pglast to read statement structure without running queries. It compares normalized queries with the parent file, ignoring comments, formatting and literal-only edits. It retains hashes and short feature labels instead of query text or values. It skips comparisons where a previous SELECT disappeared, and skips SELECTs starting on the same line as another SELECT.
+
+The six-file sample allows up to 64 KiB per file. History checks cover up to two Python files plus one qualifying SQL file. A newly added SQL path requires an unambiguous addition at the checked revision or a root commit. Detection currently covers standalone SELECT statements parsed by PostgreSQL's grammar. Embedded strings, ORM calls, writes and other dialects may go unrecognized. Query test linking is unavailable, so each database skill can earn level 1 at most.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

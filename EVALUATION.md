@@ -14,6 +14,12 @@ Recruit 10–20 consenting students. Include individual work, forks and team rep
 
 Have students label blinded job pools before viewing ranks. Evaluate top five where at least five eligible jobs exist, report excluded students and count vacant slots as misses. Report undefined metrics as unavailable. Compare against simple keyword overlap.
 
+## Phase 5 · Day 30 · Database skills
+
+In a single local snapshot of 237 public openings, 24 had a recognized required or preferred skill. Six included a skill assessed on Day 29. Fourteen included one assessed on Day 30. Each opening counts once per comparison. These numbers measure tool coverage only. They cannot establish any student's fit or the precision of the extraction rules.
+
+Parser tests cover ordinary SQL, PostgreSQL clues, multibyte line offsets, invalid input, formatting, replacement edits and ambiguous lines. Synthetic GitHub history checks teammate exclusion, repeated sync, independent review and deletion. A browser check used a simulated employer listing and one DISTINCT ON query. Both skills contributed half a point, giving 50% required coverage across two skills.
+
 ## Phase 5 · Day 29 · Python checks
 
 The structural rule selected 22 of 31 top-level synchronous functions across the local analysis, contributions, matching, job_signals, ratings, evidence and route_tests modules. This count describes which functions met the shape rule before checking history. It cannot measure accuracy or student authorship.

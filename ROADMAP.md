@@ -183,7 +183,11 @@ The Day 28 local snapshot contained 237 public openings. Only 24 had recognized 
 
 [Day 28 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50274334062). The passport now accepts Python function citations and direct test assertions. A sync can check files without framework imports. Job comparisons reflect the student's current eligible evidence.
 
-Suggested Day 30 — recognize authored SQL queries. Keep PostgreSQL-specific evidence separate because a generic SQL statement can run on several databases.
+## Phase 5 · Day 30 · SQL and PostgreSQL assessment
+
+[Day 29 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50277303225). Standalone query citations now support separate SQL and PostgreSQL ratings. Both are capped at level 1. The local sample grew from 6 to 14 openings with at least one assessable required or preferred skill.
+
+Recommended Day 31 — pilot explainable job ranking with eligibility checks. Keep uncertain eligibility visible for review and leave jobs without assessable requirements unranked.
 
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++

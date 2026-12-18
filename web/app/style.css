@@ -175,6 +175,14 @@ footer a { padding: 10px 0; }
   .primary { width: 100%; text-align: center; }
   fieldset .quiet { margin: 6px 0 0; }
 }
+.job-skills { margin-block: 22px; overflow-wrap: anywhere; }
+.job-skills h5 { margin: 16px 0 6px; font-size: 1rem; }
+.job-skills details { border-bottom: 1px solid #bfd0c8; padding: 8px 0; }
+.job-skills summary { cursor: pointer; color: #105344; font-weight: 650; padding: 4px; }
+.job-skills small { font-weight: 400; color: #47645c; margin-left: 6px; }
+.job-skills blockquote { margin: 6px; padding: 10px; border-left: 3px solid #6f9c8b;
+  white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+
 @media (max-width: 480px) {
   dl { grid-template-columns: 1fr; gap: 14px; margin-bottom: 0; }
 }

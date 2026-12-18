@@ -36,12 +36,12 @@ erDiagram
 |sessions|token_hash unique, expires_at, revoked_at|
 |tasks|kind, key, state, attempts, due_at, error_code, selections JSON, result JSON, unique(user_id,kind,key)|
 |repos|github_id, full_name, head_sha, synced_at, file_index JSON mapping paths to blob identifiers, nullable analysis JSON with language counts and file findings, unique(user_id,github_id)|
-|skills|slug unique, category, aliases text[], related_ids uuid[]|
+|skills|Phase 5 Day 27. Stable UUID from unique slug, name, category, aliases JSON|
 |evidence|Day 16 stores id, repo_id, skill slug, original sha, path, line, verified_blob and fingerprint with unique(repo_id, fingerprint). The owning selection determines the student.|
 |ratings|Day 17 computes level, confidence, rationale and rule_version per owner and skill on read. No separate ratings table is required.|
 |jobs|user_id nullable, title, employer, location, employment_type, experience, description, eligibility JSON, signals JSON nullable, deadline nullable, status, apply_type, revision|
 |sources|job_id, provider, external_key, url, last_seen, listed, unique(provider,external_key) with owner-prefixed keys for imports|
-|requirements|job_id, skill_id, priority, original_text, unique(job_id,skill_id). Retain unmapped terms separately in job eligibility JSON|
+|requirements|Phase 5 Day 27. Composite primary key (job_id, skill_id), priority, original_text, source, line. Deleting a job cascades to evidence. Unmapped terms remain in the original posting.|
 |matches|job_id, evidence_version, revision, model_version, eligibility, score numeric nullable, breakdown jsonb, unique(user_id,job_id)|
 |resumes|job_id nullable for master, version, sections jsonb, state, unique per owner, target and version including null targets|
 |claims|resume_id, text, kind, validation_state|

@@ -103,6 +103,14 @@ GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grou
 
 The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
 
+## Phase 5 · Day 27 · Job skill evidence
+
+The existing authenticated detail routes under `/api/v1` for `jobs/{id}`, `openings/{id}` and `imports/{id}` return `skill_requirements` after their usual visibility checks. Lists omit it. An empty array means no dictionary entry matched. Each skill appears once, ordered by display name. Priority uses required, preferred, then mentioned in descending order. Line numbers start at 1 within the indicated field.
+
+```json
+{"skill_requirements":[{"slug":"javascript","name":"JavaScript","category":"Programming","priority":"required","source":"description","line":2,"original_text":"Required: JS"}]}
+```
+
 ## Phase 4 · Day 21 · Active job reads
 
 The contract table above includes future routes. Today GET /jobs supports role (title substring), location (substring), cursor (one-based page) and limit (1–100, default 20). It returns {items,next_cursor} ordered newest first with a UUID tie-breaker. Items include id, title, employer, location, employment_type, deadline, sources [{provider,url}], revision, eligibility ("unknown") and score (null).

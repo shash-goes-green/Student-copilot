@@ -22,6 +22,20 @@ test("pasted jobs stay unverified, render safe text and label expired deadlines"
   assert.doesNotMatch(renderToStaticMarkup(createElement(PrivateDetails, {job})), /href=/);
 });
 
+test("both detail views group skills and safely quote evidence", () => {
+  const job = {title: "Engineer", employer: "Team", description: "Example", sources: [],
+    signals: {experience: [], graduation_text: [], warnings: {}},
+    skill_requirements: [{slug: "javascript", name: "JavaScript", category: "Programming",
+      priority: "preferred", source: "description", line: 4, original_text: "JS preferred <script>"}]};
+  for (const component of [JobDetails, PrivateDetails]) {
+    const html = renderToStaticMarkup(createElement(component, {job}));
+    assert.match(html, /Preferred.*JavaScript.*Description · line 4.*JS preferred &lt;script&gt;/);
+    assert.doesNotMatch(html, /<script>|<h5>Required/);
+    assert.match(renderToStaticMarkup(createElement(component, {job: {...job, skill_requirements: []}})),
+                 /No skills recognized/);
+  }
+});
+
 test("job cards show source freshness and warn about possible duplicates", () => {
   const job = { title: "Engineer", employer: "Team", possible_duplicate: true,
     sources: [{ provider: "lever", url: "https://jobs.lever.co/team/abc", last_seen: "2026-01-01T12:00:00Z" }] };

@@ -28,7 +28,7 @@ docker compose exec api alembic current
 docker compose exec db psql -U copilot -d copilot -c "SELECT '[1,2]'::vector;"
 ```
 
-Expect ready, revision 0010_job_signals and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
+Expect ready, revision 0011_job_skills and [1,2]. /api/v1/health checks the process only. The API runs migrations after the database accepts connections. This startup policy is for a single local API instance. Use a separate migration job and restricted runtime credentials before production. PostgreSQL stays on the private Compose network. The pgdata volume survives docker compose down. Avoid down -v as that deletes the database.
 
 To verify persistence, compare the cluster identifier before and after recreating the containers. Run only when a brief local interruption is convenient.
 
@@ -462,6 +462,14 @@ Run the private import checks without touching student data.
 ```powershell
 docker compose exec -T api python -m unittest test_manual_jobs postgres_identity.PostgreSQLImportTest
 ```
+
+## Phase 5 · Day 27 · Read the skills in a job
+
+Day 26 let you save a private posting. Now open a saved import or a public opening and expand a skill under **Skills in this posting**. Check the quoted title or description line against the full listing.
+
+Try a description with “Required: JS, SQL” and “Preferred: Docker” on separate lines. The dictionary in [skill_rules_v1.py](api/skill_rules_v1.py) gives JS and JavaScript the same ID so a future comparison counts the skill once. The strongest label wins when a skill repeats. A plain mention, negation or alternative can land in the uncertain group. English wording and headings are clues and complex lists can be misread. Unrecognized words stay in the original text.
+
+[jobs.py](api/jobs.py) updates the evidence when the title or description changes. [SkillRequirements](web/app/skill-requirements.tsx) displays it on both screens. Job text never awards personal skills or changes your eligibility. Match scores come later.
 
 ## Git in this workspace
 

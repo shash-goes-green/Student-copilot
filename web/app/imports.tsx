@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { date, Requirements, type Signals, useRead } from "./openings";
+import { SkillRequirements, type SkillEvidence } from "./skill-requirements";
 
 type Saved = {
   id: string; title: string; employer: string; location: string | null;
@@ -10,7 +11,9 @@ type Saved = {
 type Page = { items: Saved[]; total: number; next_cursor: number | null };
 const root = "/api/v1/imports";
 
-export function PrivateDetails({ job }: { job: Saved & { description: string } }) {
+type Details = Saved & { description: string; skill_requirements?: SkillEvidence[] };
+
+export function PrivateDetails({ job }: { job: Details }) {
   const link = job.source_url ? new URL(job.source_url) : null;
   return <>
     <h3>{job.title}</h3>
@@ -18,6 +21,7 @@ export function PrivateDetails({ job }: { job: Saved & { description: string } }
     <p>{job.deadline ? (Date.parse(job.deadline) <= Date.now() ? "Deadline passed · " : "Deadline · ") +
       date(job.deadline) : "No deadline entered"}</p>
     <Requirements signals={job.signals} details />
+    <SkillRequirements skills={job.skill_requirements} />
     <div className="job-apply">
       <strong>Private import · Unverified</strong>
       {link?.protocol === "https:" && !link.username && !link.password ?
@@ -37,7 +41,7 @@ function ImportDialog({ id, csrf, close, removed }: {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const { data, error, retry } = useRead<Saved & { description: string }>(root + "/" + id);
+  const { data, error, retry } = useRead<Details>(root + "/" + id);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();

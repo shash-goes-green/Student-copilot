@@ -169,6 +169,12 @@ Students can paste, analyze, reopen and remove unverified private jobs. Tests co
 
 Phase 4 completes job discovery. Phase 5 starts matching by identifying required and preferred skills, retaining the employer's wording and separating unknown eligibility from confirmed mismatches.
 
+## Phase 5 · Day 27 · Job skill extraction
+
+[Day 26 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50268384189). Day 27 assigns stable identifiers to the 30 skills below. Migration 0011_job_skills fills existing jobs. Public and private details show required, preferred and uncertain mentions with the original wording. Keep version 1 reproducible for migration replay. Ship dictionary changes with a new version and a fresh extraction.
+
+Recommended for Day 28 — compare required and preferred skills with reviewed passport evidence. Show gaps as missing evidence and leave unclear mentions out of the calculation.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

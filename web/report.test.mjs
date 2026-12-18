@@ -39,14 +39,14 @@ test("both detail views group skills and safely quote evidence", () => {
 test("passport comparison distinguishes partial, unsupported and absent evidence on both screens", () => {
   const job = {title: "Developer", employer: "Team", description: "Example", sources: [],
     signals: {experience: [], graduation_text: [], warnings: {}},
-    skill_requirements: ["fastapi", "python", "flask", "sql"].map((slug, i) => ({
+    skill_requirements: ["fastapi", "sql", "flask", "python"].map((slug, i) => ({
       slug, name: slug, priority: ["required", "required", "preferred", "mentioned"][i],
       source: "description", line: 1, original_text: slug
     })),
     skill_match: {
       required: {coverage: .25, items: [
         {slug: "fastapi", state: "partial", level: 1, citation: {project: "me/demo", url: "https://github.com/me/demo"}},
-        {slug: "python", state: "unassessed"}
+        {slug: "sql", state: "unassessed"}
       ]},
       preferred: {coverage: 0, items: [{slug: "flask", state: "missing_evidence"}]}
     }};
@@ -61,7 +61,7 @@ test("passport comparison distinguishes partial, unsupported and absent evidence
   job.skill_match.required.coverage = .5;
   assert.match(renderToStaticMarkup(createElement(JobDetails, {job})), /Covered.*View linked test/);
   job.skill_requirements = job.skill_requirements.slice(1, 2);
-  job.skill_match.required = {coverage: 0, items: [{slug: "python", state: "unassessed"}]};
+  job.skill_match.required = {coverage: 0, items: [{slug: "sql", state: "unassessed"}]};
   job.skill_match.preferred = {coverage: null, items: []};
   const html = renderToStaticMarkup(createElement(JobDetails, {job}));
   assert.match(html, /Outside current passport coverage/);
@@ -126,7 +126,7 @@ test("passport groups shared projects once, counts active routes and links to co
   ];
   const html = renderToStaticMarkup(createElement(Passport, { ratings }));
   assert.equal(html.match(/<strong>student\/team<\/strong>/g).length, 1);
-  for (const [name, count] of [["Projects", 1], ["Rated skills", 2], ["Routes", 3], ["Routes with tests", 1]]) {
+  for (const [name, count] of [["Projects", 1], ["Rated skills", 2], ["Implementations", 3], ["With tests", 1]]) {
     assert.ok(html.includes("<dt>" + name + "</dt><dd>" + count + "</dd>"));
   }
   assert.ok(html.includes(route.url) && html.includes(check.url));
@@ -168,6 +168,21 @@ test("file history points to the actual change and separates authorship from ski
   assert.match(html, /GitHub lists you as the author/);
   assert.match(html, /another account/);
   assert.match(html, /Sync again to check/);
+});
+
+test("Python contributions are functions in the passport, ratings and opening", () => {
+  const item = {id: "1", project: "student/demo", repo_id: "a", path: "calc.py", sha: "abc",
+    line: 1, skill: "python", kind: "function", url: "https://github.com/student/demo/blob/abc/calc.py#L1"};
+  const ratings = [{slug: "python", name: "Python", level: 1, evidence: [item]}];
+  assert.match(renderToStaticMarkup(createElement(Passport, {ratings})), /1 function/);
+  assert.match(renderToStaticMarkup(createElement(RatingList, {ratings})), /Function ·/);
+  const job = {title: "Engineer", employer: "Team", description: "Python required", sources: [],
+    skill_requirements: [{slug: "python", name: "Python", priority: "required", source: "description",
+      category: "Programming", original_text: "Python required", line: 1}],
+    skill_match: {required: {coverage: .5, items: [{slug: "python", state: "partial", level: 1, citation: item}]},
+                  preferred: {coverage: null, items: []}}};
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /50% evidence coverage.*View function in student\/demo.*Add a test for this function/);
 });
 
 test("ratings explain the level, confidence and original citation", () => {
@@ -241,7 +256,7 @@ test("route links use the file commit and exact line, only for the student's cha
     assert.doesNotMatch(render([], [{ ...row, status }]), /Skill evidence|#L17/);
   }
   change.evidence = [];
-  assert.match(render([], [row]), /No new FastAPI or Flask routes/);
+  assert.match(render([], [row]), /No qualifying Python functions or web routes/);
   delete change.evidence;
   assert.match(render([], [row]), /Sync to check for new/);
 });

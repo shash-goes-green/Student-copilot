@@ -1,4 +1,4 @@
-export const skillNames = { fastapi: "FastAPI", flask: "Flask" };
+export const skillNames = { fastapi: "FastAPI", flask: "Flask", python: "Python" };
 type Skill = keyof typeof skillNames;
 type Citation = { path: string; sha: string; line: number; url: string };
 export type Contribution = Citation & {
@@ -21,8 +21,8 @@ export function Passport({ ratings }: { ratings: Rating[] }) {
   if (!ratings.length) return null;
   // Reverse the API's skill-first grouping without recalculating any rating.
   const projects = new Map<string, Project>();
-  const routes = ratings.flatMap(rating => rating.evidence);
-  for (const item of routes) {
+  const contributions = ratings.flatMap(rating => rating.evidence);
+  for (const item of contributions) {
     const project = projects.get(item.repo_id) ?? { name: item.project, branches: new Map<Skill, Contribution[]>() };
     const branch = project.branches.get(item.skill) ?? [];
     branch.push(item);
@@ -31,7 +31,7 @@ export function Passport({ ratings }: { ratings: Rating[] }) {
   }
   const totals = [
     ["Rated skills", ratings.length], ["Projects", projects.size],
-    ["Routes", routes.length], ["Routes with tests", routes.filter(item => item.test).length],
+    ["Implementations", contributions.length], ["With tests", contributions.filter(item => item.test).length],
   ] as const;
   return <>
     <dl className="passport-totals">
@@ -46,7 +46,7 @@ export function Passport({ ratings }: { ratings: Rating[] }) {
           {Array.from(project.branches, ([slug, items]) => <li key={slug}>
             <a href={"#rating-" + slug}>{skillNames[slug]}</a>
             <details>
-              <summary>{items.length} {items.length === 1 ? "route" : "routes"}</summary>
+              <summary>{items.length} {slug === "python" ? "function" : "route"}{items.length === 1 ? "" : "s"}</summary>
               {items.map(item => <div key={item.id}>
                 <a href={item.url} target="_blank" rel="noreferrer">{item.path} · L{item.line}</a>
                 {item.test && <a href={item.test.url} target="_blank" rel="noreferrer">

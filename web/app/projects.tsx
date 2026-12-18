@@ -28,7 +28,7 @@ const codeLabels = {
   unavailable: "Comparison unavailable. Sync again to retry.",
 };
 
-type RouteEvidence = { skill: keyof typeof skillNames; kind: "route"; line: number };
+type CodeEvidence = { skill: keyof typeof skillNames; kind: "route" | "function"; line: number };
 
 type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
   kind: "logic_added" | "statements_changed" | "removed" | "no_signal";
@@ -36,7 +36,7 @@ type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
   removed: number;
   calls_delta: number;
   flow_delta: number;
-  evidence?: RouteEvidence[];
+  evidence?: CodeEvidence[];
 };
 
 function CodeSummary({ change }: { change?: CodeChange }) {
@@ -58,7 +58,7 @@ type Repo = {
   selected: boolean;
   head_sha: string | null;
   synced_at: string | null;
-  saved_evidence?: (RouteEvidence & { id: string; path: string; sha: string })[];
+  saved_evidence?: (CodeEvidence & { id: string; path: string; sha: string })[];
   analysis: {
     fork?: boolean | null;
     languages: Record<string, number>;
@@ -85,13 +85,13 @@ function RouteFindings({ name, path, revision, change }: {
   name: string; path: string; revision: string; change: CodeChange;
 }) {
   if (!("added" in change)) return null;
-  if (!change.evidence) return <p>Sync to check for new FastAPI and Flask routes.</p>;
-  if (!change.evidence.length) return <p>No new FastAPI or Flask routes detected in this change.</p>;
+  if (!change.evidence) return <p>Sync to check for new Python functions and web routes.</p>;
+  if (!change.evidence.length) return <p>No qualifying Python functions or web routes detected in this change.</p>;
   return <div className="route-evidence">
     <strong>Skill evidence for review</strong>
-    <p>This history includes excluded routes. Check Skill ratings to see what counts.</p>
+    <p>This history includes excluded evidence. Check Skill ratings to see what counts.</p>
     {change.evidence.map(item => <div key={item.line}>
-      New {skillNames[item.skill]} route · {fileLink(name, revision, path, item.line)}
+      New {skillNames[item.skill]} {item.kind} · {fileLink(name, revision, path, item.line)}
     </div>)}
   </div>;
 }
@@ -107,15 +107,15 @@ export function ProjectReport({ repo }: { repo: Repo }) {
     <summary>Project technologies</summary>
     <p>{repo.analysis?.fork === true ? "Forks are excluded from skill ratings." :
       repo.analysis?.fork !== false ? "Sync again to check whether this project qualifies for ratings." :
-      "Only saved routes linked to your account count toward your skill ratings."}</p>
+      "Only saved implementations linked to your account count toward your skill ratings."}</p>
     <h4>Saved skill evidence</h4>
     {repo.saved_evidence?.length ? <>
-      <p>These routes are still present. Each link opens your original contribution, even if the file has changed.</p>
+      <p>These implementations are still present. Each link opens your original contribution, even if the file has changed.</p>
       {repo.saved_evidence.map(item => <div className="route-evidence" key={item.id}>
-        <strong>{skillNames[item.skill]} route</strong>
+        <strong>{skillNames[item.skill]} {item.kind}</strong>
         <div>{fileLink(repo.full_name, item.sha, item.path, item.line)} · <code>{item.sha.slice(0, 8)}</code></div>
       </div>)}
-    </> : <p>No active routes verified in this revision. Check excluded evidence or sync again.</p>}
+    </> : <p>No active evidence verified in this revision. Check excluded evidence or sync again.</p>}
     <h4>Latest file changes</h4>
     {!report.file_history ? <p>Sync this project to check file history.</p> :
       report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
@@ -179,7 +179,7 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
   function contribution(item: Contribution) {
     return <li key={item.id}>
       <strong>{item.excluded && skillNames[item.skill] + " · "}{item.project}</strong>
-      <div>Route · <a href={item.url} target="_blank" rel="noreferrer">
+      <div>{item.skill === "python" ? "Function" : "Route"} · <a href={item.url} target="_blank" rel="noreferrer">
         {item.path} · line {item.line}
       </a>{" "}<code>{item.sha.slice(0, 8)}</code></div>
       {item.test ? <div>Test assertion · <a href={item.test.url} target="_blank" rel="noreferrer">
@@ -193,7 +193,7 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
   }
   return <>
     {!ratings.length && (excluded.length ? <p>All current evidence is excluded.</p> :
-      <p>Sync a project to check for FastAPI or Flask routes linked to you.
+      <p>Sync a project to check for Python functions, FastAPI or Flask routes linked to you.
         Imports alone and forked repositories do not earn a rating.</p>)}
     {ratings.map(rating => <article key={rating.slug} id={"rating-" + rating.slug} tabIndex={-1} className="skill-rating">
     <div className="row">
@@ -207,7 +207,7 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
     </p>}
     <details>
       <summary>View supporting code ({rating.evidence.length})</summary>
-      <p>Incorrect attribution? Exclude the route and its linked test from your ratings.
+      <p>Incorrect attribution? Exclude the implementation and its linked test from your ratings.
         You can restore them later. Your GitHub project stays unchanged.</p>
       <ul>{rating.evidence.map(contribution)}</ul>
     </details>
@@ -260,7 +260,9 @@ function SkillRatings({ busy, decide, decision }: Controls & { decision: string 
         Level 3 requires tested work in two projects.</p>
       <p>Confidence describes the supporting evidence. Linked implementation earns medium confidence.
         High confidence requires independent review. Unclear authorship stays unscored.</p>
-      <p>A matching test must request the same route and check its response status.
+      <p>Python evidence requires a new top-level function that uses an input, branches or loops, and returns a result.
+        A matching test directly compares a call to the imported function with an expected literal.</p>
+      <p>A matching route test must request the same route and check its response status.
         We inspect the code without running it. A link does not confirm the test passed.</p>
     </details>
   </section>;

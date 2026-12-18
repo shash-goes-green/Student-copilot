@@ -14,6 +14,12 @@ Recruit 10–20 consenting students. Include individual work, forks and team rep
 
 Have students label blinded job pools before viewing ranks. Evaluate top five where at least five eligible jobs exist, report excluded students and count vacant slots as misses. Report undefined metrics as unavailable. Compare against simple keyword overlap.
 
+## Phase 5 · Day 29 · Python checks
+
+The structural rule selected 22 of 31 top-level synchronous functions across the local analysis, contributions, matching, job_signals, ratings, evidence and route_tests modules. This count describes which functions met the shape rule before checking history. It cannot measure accuracy or student authorship.
+
+Synthetic histories cover a student implementation with a linked assertion, a teammate implementation, a different module with the same function name, exclusion and restoration, and a teammate rewrite. A browser check used a simulated board and GitHub history with real API handlers. Tested Python plus unassessed SQL produced 50% required evidence coverage.
+
 ## Phase 5 · Day 28 · Evidence coverage
 
 Only the two skill components below are implemented. Use one entry per canonical slug. A level 1 rating is partial (0.5). Levels 2–3 are covered (1). Missing evidence and unassessed skills contribute zero, with separate labels. An empty group is unavailable. Suppress percentages in the dashboard when every item is unassessed. These calculations have regression tests. Their usefulness for ranking still needs the student pilot.

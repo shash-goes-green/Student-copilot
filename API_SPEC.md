@@ -103,6 +103,10 @@ GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grou
 
 The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
 
+## Phase 5 · Day 29 · Python evidence
+
+After sync, project findings, saved evidence and rating citations can include `skill="python"` with `kind="function"`. FastAPI and Flask retain `kind="route"`. The existing skills, review and exclusion endpoints apply to both. A linked test identifies a static assertion. The app does not execute it. Job comparisons now treat Python as assessable, so a missing active citation yields `missing_evidence`. SQL and PostgreSQL remain `unassessed`.
+
 ## Phase 5 · Day 28 · Personal skill comparison
 
 The three authenticated detail routes below also return `skill_match`. Only the session owner supplies passport evidence. List routes omit the comparison. No client-supplied student ID is accepted as an identity. Reopening a detail recalculates from active citations.

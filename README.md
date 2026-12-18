@@ -485,11 +485,37 @@ Preferred: Flask
 Our stack: Docker
 ```
 
-With one level 1 FastAPI rating and no Flask evidence, required coverage is 25%. FastAPI contributes half a point and Python contributes zero across two required skills. Preferred coverage is 0% for Flask. Docker is a mention and stays out of both groups.
+With one level 1 FastAPI rating and no Python or Flask evidence, required coverage is 25%. FastAPI contributes half a point and Python contributes zero across two required skills. Preferred coverage is 0% for Flask. Docker is a mention and stays out of both groups.
 
-The passport currently evaluates FastAPI and Flask routes only. **Not assessed** means the tool lacks a rating rule. **No current evidence** means it has a rule but found no eligible citation. Neither tells you what a student cannot do. When a whole group is outside the passport, the dashboard explains that limitation in place of a percentage.
+Day 28 assessed FastAPI and Flask. Day 29 adds Python. **Not assessed** means the tool lacks a rating rule. **No current evidence** means it has a rule but found no eligible citation. Neither tells you what a student cannot do. When a whole group is outside the passport, the dashboard explains that limitation in place of a percentage.
 
 [matching.py](api/matching.py) reads current ratings after the API checks access to the posting. [skill-requirements.tsx](web/app/skill-requirements.tsx) shows one example route and a linked test when available. No personal data is written to shared jobs. Coverage measures documented evidence only. Eligibility, ordering and the overall fit score remain unchanged.
+
+## Phase 5 · Day 29 · Python in the Developer Skill Passport
+
+Day 28 could recognize Python in a job. Now a project sync can also find Python work linked to your GitHub account. Sync a selected project, expand Python in the passport and check the original commit. Exclude mistaken attributions in Skill ratings. Reopen a job to see the updated comparison.
+
+For example, consider this function in `calc.py`.
+
+```python
+def cap(value):
+    return value if value < 5 else 5
+```
+
+It reads an argument, makes a decision and returns a result. [The Python detector](api/python_evidence.py) reads the syntax tree, a structured representation of the code. It compares function names and bodies with the previous version of the file. Renaming the same body, importing a package or adding a comment earns no new evidence.
+
+A new test in `test_calc.py` can provide a second citation.
+
+```python
+from calc import cap
+
+def test_cap():
+    assert cap(9) == 5
+```
+
+[The test matcher](api/route_tests.py) connects the imported function to a direct equality check against a literal. The app does not run student code. Level 1 requires a qualifying implementation. Level 2 requires a linked test attributed to the student. Level 3 requires tested work in two projects. With level 2 Python, the Day 28 example rises from 25% to 75% required coverage.
+
+**Limits.** Sync samples up to six files of at most 64 KiB each and checks the latest file commit for at most two paths. It can miss older work. It compares a regular commit with the same path in its parent, or a root commit with an empty baseline. Missing implementation paths in a parent, merges and ambiguous authorship cannot establish attribution. A GitHub author link cannot establish originality. The current rule targets undecorated, synchronous, top-level functions. It can miss methods and changes to existing functions. A rewritten body may invalidate earlier evidence.
 
 ## Git in this workspace
 

@@ -179,6 +179,12 @@ Phase 4 completes job discovery. Phase 5 starts matching by identifying required
 
 The Day 28 local snapshot contained 237 public openings. Only 24 had recognized required or preferred skills and none of those groups included FastAPI or Flask. Python and SQL appeared in six listings each. Recommended for Day 29 — expand evidence rules starting with authored Python work and evaluate the extraction on a sample before ranking.
 
+## Phase 5 · Day 29 · Authored Python functions
+
+[Day 28 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50274334062). The passport now accepts Python function citations and direct test assertions. A sync can check files without framework imports. Job comparisons reflect the student's current eligible evidence.
+
+Suggested Day 30 — recognize authored SQL queries. Keep PostgreSQL-specific evidence separate because a generic SQL statement can run on several databases.
+
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++
 - Frontend — React, Next.js, HTML, CSS, Tailwind

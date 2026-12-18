@@ -1,3 +1,5 @@
+import { implementation } from "./passport";
+
 const groups = [
   ["required", "Required"],
   ["preferred", "Preferred"],
@@ -27,13 +29,14 @@ export type JobSkills = { skill_requirements?: SkillEvidence[]; skill_match?: Ma
 
 function PassportEvidence({ item, name }: { item: Comparison; name: string }) {
   if (item.state === "unassessed") return <p>The passport cannot assess {name} yet. Check your own projects for examples.</p>;
-  const kind = item.slug === "python" ? "function" : "route";
+  const kind = implementation(item.slug);
   if (!item.citation) return <p>Review your passport or sync a project with a {name} {kind} you wrote.</p>;
   const { project, url, test_url } = item.citation;
   return <div className="passport-proof">
     <strong>Passport level {item.level}</strong>
     <p><a href={url} target="_blank" rel="noopener noreferrer">View {kind} in {project} ↗</a></p>
     {test_url ? <p><a href={test_url} target="_blank" rel="noopener noreferrer">View linked test ↗</a> · Test results unverified</p>
+      : kind === "query" ? <p>Query evidence is limited to level 1. The database engine and query results are unverified.</p>
       : <p>Add a test for this {kind} and sync the project to strengthen your evidence.</p>}
   </div>;
 }
@@ -47,7 +50,7 @@ export function SkillRequirements({ job }: { job: JobSkills }) {
     {!skills.length ? <p>No skills recognized from the current dictionary. Check the full description.</p> : <>
       {comparable && (comparable.length ? <div className="coverage-note">
         <strong>Your passport evidence</strong>
-        <p>The passport currently checks Python, FastAPI and Flask. Missing evidence does not mean you lack a skill.</p>
+        <p>The passport checks Python, FastAPI, Flask, SQL and PostgreSQL. Missing evidence does not mean you lack a skill.</p>
         {comparable.some(item => item.state !== "unassessed") && <p>Level 1 earns half credit. Levels 2 and 3 earn full credit.
           Each listed skill counts, including unassessed skills at zero. Mentions are excluded.</p>}
       </div> : <p>No clear required or preferred skills to compare.</p>)}

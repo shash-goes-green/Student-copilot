@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Passport, skillNames, type Rating, type Contribution } from "./passport";
+import { Passport, implementation, skillNames, type Rating, type Contribution } from "./passport";
 
 const changeLabels = {
   detected: "Newly detected",
@@ -19,6 +19,7 @@ const authorLabels = {
 };
 
 const codeLabels = {
+  sql_compared: "SQL query comparison",
   logic_added: "More calls or control flow detected",
   statements_changed: "Python statements changed",
   removed: "Fewer statements, calls or control structures",
@@ -28,9 +29,10 @@ const codeLabels = {
   unavailable: "Comparison unavailable. Sync again to retry.",
 };
 
-type CodeEvidence = { skill: keyof typeof skillNames; kind: "route" | "function"; line: number };
+type CodeEvidence = { skill: keyof typeof skillNames; kind: "route" | "function" | "query"; line: number; features?: string[] };
 
-type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } | {
+type CodeChange = { kind: "no_baseline" | "unreadable" | "unavailable" } |
+  { kind: "sql_compared"; added: number; removed: number; evidence: CodeEvidence[] } | {
   kind: "logic_added" | "statements_changed" | "removed" | "no_signal";
   added: number;
   removed: number;
@@ -44,7 +46,8 @@ function CodeSummary({ change }: { change?: CodeChange }) {
   const signed = (value: number) => value > 0 ? "+" + value : String(value);
   return <div className="code-summary">
     <strong>{codeLabels[change.kind]}</strong>
-    {"added" in change && change.kind !== "no_signal" && <>
+    {change.kind === "sql_compared" && <div>Distinct SELECT queries · {change.added} added · {change.removed} removed</div>}
+    {"calls_delta" in change && change.kind !== "no_signal" && <>
       <div>Statements · {change.added} added · {change.removed} removed</div>
       <div>Net change · Calls {signed(change.calls_delta)} · Control flow {signed(change.flow_delta)}</div>
     </>}
@@ -62,7 +65,7 @@ type Repo = {
   analysis: {
     fork?: boolean | null;
     languages: Record<string, number>;
-    sources: { path: string; kind: "dependency" | "import"; technologies: string[] }[];
+    sources: { path: string; kind: "dependency" | "import" | "query"; technologies: string[] }[];
     skipped: number;
     file_history?: { path: string; status: keyof typeof authorLabels; sha?: string; change?: CodeChange }[];
     comparison?: {
@@ -85,13 +88,15 @@ function RouteFindings({ name, path, revision, change }: {
   name: string; path: string; revision: string; change: CodeChange;
 }) {
   if (!("added" in change)) return null;
+  if (change.kind === "sql_compared" && !change.evidence.length) return <p>No clear new query to attribute. Replacements and ambiguous lines are skipped.</p>;
   if (!change.evidence) return <p>Sync to check for new Python functions and web routes.</p>;
   if (!change.evidence.length) return <p>No qualifying Python functions or web routes detected in this change.</p>;
   return <div className="route-evidence">
     <strong>Skill evidence for review</strong>
     <p>This history includes excluded evidence. Check Skill ratings to see what counts.</p>
-    {change.evidence.map(item => <div key={item.line}>
+    {change.evidence.map(item => <div key={item.skill + "-" + item.line}>
       New {skillNames[item.skill]} {item.kind} · {fileLink(name, revision, path, item.line)}
+      {item.features?.length ? <div>Detected · {item.features.join(", ")}</div> : null}
     </div>)}
   </div>;
 }
@@ -118,8 +123,8 @@ export function ProjectReport({ repo }: { repo: Repo }) {
     </> : <p>No active evidence verified in this revision. Check excluded evidence or sync again.</p>}
     <h4>Latest file changes</h4>
     {!report.file_history ? <p>Sync this project to check file history.</p> :
-      report.file_history.length === 0 ? <p>No sampled Python files with recognized imports.</p> : <>
-        <p>We check up to two Python files, including a test file when available. The latest author may have
+      report.file_history.length === 0 ? <p>No eligible Python or SQL files in this sample.</p> : <>
+        <p>We check up to two Python files and one SQL file. The latest author may have
           changed just one line. Open the commit to see what changed.</p>
         {report.file_history.map(entry => <div className="finding" key={entry.path}>
           <strong>{entry.path}</strong>
@@ -131,7 +136,7 @@ export function ProjectReport({ repo }: { repo: Repo }) {
             target="_blank" rel="noreferrer">View commit {entry.sha.slice(0, 8)}</a>}
         </div>)}
       </>}
-    <h4>Changes in dependencies and imports</h4>
+    <h4>Changes in project technologies</h4>
     {!comparison ? <p>Sync after the next commit to compare findings.</p> : <>
       <p>Comparing <code>{comparison.previous_sha.slice(0, 8)}</code> with <code>{head.slice(0, 8)}</code></p>
       {comparison.changes.length === 0 ? <p>No changes detected in the sample.</p> :
@@ -148,15 +153,15 @@ export function ProjectReport({ repo }: { repo: Repo }) {
     <h4>Languages by file extension</h4>
     <div className="languages">{languages.length ? languages.map(([name, count]) =>
       <span key={name}>{name} · {count}</span>) : "No recognized extensions."}</div>
-    <h4>Dependencies and imports</h4>
+    <h4>Dependencies, imports and queries</h4>
     {recognized.length ? recognized.map(source => {
       return <div className="finding" key={source.path}>
         <strong>{source.technologies.join(", ")}</strong>
-        <div>{source.kind === "dependency" ? "Declared in " : "Imported in "}
+        <div>{source.kind === "dependency" ? "Declared in " : source.kind === "query" ? "Query syntax in " : "Imported in "}
           {fileLink(repo.full_name, head, source.path)}
         </div>
       </div>;
-    }) : <p>No recognized packages in the files checked.</p>}
+    }) : <p>No recognized packages or queries in the files checked.</p>}
     <p>{report.sources.length} {report.sources.length === 1 ? "file" : "files"} parsed ·{" "}
       {report.skipped} eligible {report.skipped === 1 ? "file" : "files"} skipped</p>
   </details>;
@@ -179,13 +184,13 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
   function contribution(item: Contribution) {
     return <li key={item.id}>
       <strong>{item.excluded && skillNames[item.skill] + " · "}{item.project}</strong>
-      <div>{item.skill === "python" ? "Function" : "Route"} · <a href={item.url} target="_blank" rel="noreferrer">
+      <div>{implementation(item.skill) === "query" ? "Query" : item.skill === "python" ? "Function" : "Route"} · <a href={item.url} target="_blank" rel="noreferrer">
         {item.path} · line {item.line}
       </a>{" "}<code>{item.sha.slice(0, 8)}</code></div>
       {item.test ? <div>Test assertion · <a href={item.test.url} target="_blank" rel="noreferrer">
         {item.test.path} · line {item.test.line}
       </a>{" "}<code>{item.test.sha.slice(0, 8)}</code></div> :
-        <div>No matching test linked to your account.</div>}
+        <div>{implementation(item.skill) === "query" ? "Query test linking is unavailable." : "No matching test linked to your account."}</div>}
       <button className="quiet" disabled={busy} onClick={() => decide(item)}>
         {item.excluded ? "Restore to ratings" : "Exclude from ratings"}
       </button>
@@ -193,7 +198,7 @@ export function RatingList({ ratings, excluded = [], busy, decide }: Review & Co
   }
   return <>
     {!ratings.length && (excluded.length ? <p>All current evidence is excluded.</p> :
-      <p>Sync a project to check for Python functions, FastAPI or Flask routes linked to you.
+      <p>Sync a project to check for Python functions, web routes and SQL queries linked to you.
         Imports alone and forked repositories do not earn a rating.</p>)}
     {ratings.map(rating => <article key={rating.slug} id={"rating-" + rating.slug} tabIndex={-1} className="skill-rating">
     <div className="row">
@@ -262,6 +267,8 @@ function SkillRatings({ busy, decide, decision }: Controls & { decision: string 
         High confidence requires independent review. Unclear authorship stays unscored.</p>
       <p>Python evidence requires a new top-level function that uses an input, branches or loops, and returns a result.
         A matching test directly compares a call to the imported function with an expected literal.</p>
+      <p>SQL queries can reach level 1. PostgreSQL requires additional syntax such as DISTINCT ON or JSONB functions.
+        A single query may support both skills. We count its implementation once.</p>
       <p>A matching route test must request the same route and check its response status.
         We inspect the code without running it. A link does not confirm the test passed.</p>
     </details>
@@ -412,8 +419,8 @@ export default function Projects({ csrf }: { csrf: string }) {
     <small>Project selection</small>
     <h2 id="projects-title">GitHub projects</h2>
     <p>Sync a selected public project to identify technologies and check the latest changes.
-      Each sync can sample six small files and check the latest author of up to two Python files,
-      including one test file when available.
+      Each sync can sample six small files and check the latest author of up to two Python files
+        and one SQL file.
       For commits linked to you, we also check the previous file version.
       We keep the findings and discard file contents.</p>
     <div className="project-actions">

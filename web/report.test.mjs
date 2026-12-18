@@ -39,14 +39,14 @@ test("both detail views group skills and safely quote evidence", () => {
 test("passport comparison distinguishes partial, unsupported and absent evidence on both screens", () => {
   const job = {title: "Developer", employer: "Team", description: "Example", sources: [],
     signals: {experience: [], graduation_text: [], warnings: {}},
-    skill_requirements: ["fastapi", "sql", "flask", "python"].map((slug, i) => ({
+    skill_requirements: ["fastapi", "docker", "flask", "python"].map((slug, i) => ({
       slug, name: slug, priority: ["required", "required", "preferred", "mentioned"][i],
       source: "description", line: 1, original_text: slug
     })),
     skill_match: {
       required: {coverage: .25, items: [
         {slug: "fastapi", state: "partial", level: 1, citation: {project: "me/demo", url: "https://github.com/me/demo"}},
-        {slug: "sql", state: "unassessed"}
+        {slug: "docker", state: "unassessed"}
       ]},
       preferred: {coverage: 0, items: [{slug: "flask", state: "missing_evidence"}]}
     }};
@@ -61,7 +61,7 @@ test("passport comparison distinguishes partial, unsupported and absent evidence
   job.skill_match.required.coverage = .5;
   assert.match(renderToStaticMarkup(createElement(JobDetails, {job})), /Covered.*View linked test/);
   job.skill_requirements = job.skill_requirements.slice(1, 2);
-  job.skill_match.required = {coverage: 0, items: [{slug: "sql", state: "unassessed"}]};
+  job.skill_match.required = {coverage: 0, items: [{slug: "docker", state: "unassessed"}]};
   job.skill_match.preferred = {coverage: null, items: []};
   const html = renderToStaticMarkup(createElement(JobDetails, {job}));
   assert.match(html, /Outside current passport coverage/);
@@ -137,6 +137,29 @@ test("passport groups shared projects once, counts active routes and links to co
   }
   assert.equal(renderToStaticMarkup(createElement(Passport, { ratings: [] })), "");
 });
+test("one query can support two skills with a single implementation and a clear limitation", () => {
+  const query = {project: "sample/demo", repo_id: "r", path: "report.sql", sha: head, line: 2,
+    kind: "query", url: "https://github.com/sample/demo/blob/" + head + "/report.sql#L2"};
+  const ratings = ["sql", "postgresql"].map(slug => ({slug, name: slug, level: 1,
+    evidence: [{...query, skill: slug, id: slug}]}));
+  const passport = renderToStaticMarkup(createElement(Passport, {ratings}));
+  assert.match(passport, /<dt>Implementations<\/dt><dd>1<\/dd>/);
+  assert.equal(passport.match(/1 query/g).length, 2);
+  const history = render([], [{path: query.path, status: "self", sha: head,
+    change: {kind: "sql_compared", added: 1, removed: 0, evidence: [
+      {...query, skill: "sql", features: ["filter"]}, {...query, skill: "postgresql", features: ["DISTINCT ON"]}
+    ]}}]);
+  assert.match(history, /New SQL query.*filter.*New PostgreSQL query.*DISTINCT ON/);
+  const job = {title: "Analyst", employer: "Team", description: "SQL required", sources: [],
+    skill_requirements: [{slug: "sql", name: "SQL", priority: "required", source: "description",
+      category: "Databases", original_text: "SQL required", line: 1}],
+    skill_match: {required: {coverage: .5, items: [{slug: "sql", state: "partial", level: 1, citation: query}]},
+                  preferred: {coverage: null, items: []}}};
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /View query in sample\/demo.*limited to level 1/);
+  assert.doesNotMatch(html, /Add a test/);
+});
+
 function render(changes, history, saved = []) {
   const repo = {
     full_name: "sample/demo", head_sha: head, saved_evidence: saved,
@@ -270,7 +293,7 @@ test("a missing parent path and a minor edit have distinct explanations", () => 
 
 test("distinguishes old reports, ineligible files and temporarily missing history", () => {
   assert.match(render(), /Sync this project to check file history/);
-  assert.match(render([], []), /No sampled Python files/);
+  assert.match(render([], []), /No eligible Python or SQL files in this sample/);
   const html = render([], [{ path: "app.py", status: "unavailable" }]);
   assert.match(html, /sync again to retry/);
   assert.doesNotMatch(html, /View commit/);

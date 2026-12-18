@@ -1,4 +1,8 @@
-export const skillNames = { fastapi: "FastAPI", flask: "Flask", python: "Python" };
+export const skillNames = { fastapi: "FastAPI", flask: "Flask", python: "Python", sql: "SQL", postgresql: "PostgreSQL" };
+export function implementation(slug: string, count = 1) {
+  if (slug === "sql" || slug === "postgresql") return count === 1 ? "query" : "queries";
+  return (slug === "python" ? "function" : "route") + (count === 1 ? "" : "s");
+}
 type Skill = keyof typeof skillNames;
 type Citation = { path: string; sha: string; line: number; url: string };
 export type Contribution = Citation & {
@@ -31,7 +35,8 @@ export function Passport({ ratings }: { ratings: Rating[] }) {
   }
   const totals = [
     ["Rated skills", ratings.length], ["Projects", projects.size],
-    ["Implementations", contributions.length], ["With tests", contributions.filter(item => item.test).length],
+    ["Implementations", new Set(contributions.map(item => item.url)).size],
+    ["With tests", new Set(contributions.filter(item => item.test).map(item => item.url)).size],
   ] as const;
   return <>
     <dl className="passport-totals">
@@ -46,7 +51,7 @@ export function Passport({ ratings }: { ratings: Rating[] }) {
           {Array.from(project.branches, ([slug, items]) => <li key={slug}>
             <a href={"#rating-" + slug}>{skillNames[slug]}</a>
             <details>
-              <summary>{items.length} {slug === "python" ? "function" : "route"}{items.length === 1 ? "" : "s"}</summary>
+              <summary>{items.length} {implementation(slug, items.length)}</summary>
               {items.map(item => <div key={item.id}>
                 <a href={item.url} target="_blank" rel="noreferrer">{item.path} · L{item.line}</a>
                 {item.test && <a href={item.test.url} target="_blank" rel="noreferrer">

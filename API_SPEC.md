@@ -103,6 +103,16 @@ GET /jobs and GET /jobs/{id} expose possible_duplicate and a sources array. Grou
 
 The list retains the earliest creation time with UUID as a tie-breaker before pagination. Both active detail IDs still resolve, each with its own primary link and revision. Grouping is recalculated on read. Private imports remain separate.
 
+## Phase 5 · Day 28 · Personal skill comparison
+
+The three authenticated detail routes below also return `skill_match`. Only the session owner supplies passport evidence. List routes omit the comparison. No client-supplied student ID is accepted as an identity. Reopening a detail recalculates from active citations.
+
+Both `required` and `preferred` contain an `items` array and fractional `coverage` from 0 to 1, or null for an empty group. Items join to `skill_requirements` by slug. Each item includes a state, nullable level and nullable citation. Covered and partial items carry one example with project, url and nullable test_url. Mentions are excluded. The separate overall score remains null.
+
+```json
+{"skill_match":{"required":{"items":[{"slug":"flask","state":"missing_evidence","level":null,"citation":null}],"coverage":0},"preferred":{"items":[],"coverage":null}}}
+```
+
 ## Phase 5 · Day 27 · Job skill evidence
 
 The existing authenticated detail routes under `/api/v1` for `jobs/{id}`, `openings/{id}` and `imports/{id}` return `skill_requirements` after their usual visibility checks. Lists omit it. An empty array means no dictionary entry matched. Each skill appears once, ordered by display name. Priority uses required, preferred, then mentioned in descending order. Line numbers start at 1 within the indicated field.

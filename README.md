@@ -471,6 +471,26 @@ Try a description with “Required: JS, SQL” and “Preferred: Docker” on se
 
 [jobs.py](api/jobs.py) updates the evidence when the title or description changes. [SkillRequirements](web/app/skill-requirements.tsx) displays it on both screens. Job text never awards personal skills or changes your eligibility. Match scores come later.
 
+## Phase 5 · Day 28 · Compare a job with your passport
+
+Day 27 identified skills in a posting. Day 28 checks what your own projects demonstrate for each required and preferred skill. Open a public job or private import and expand a skill to compare the original wording with the passport evidence. If you exclude or restore a citation, reopen the job to recalculate.
+
+To try the comparison, paste these lines as a private practice listing. This example is fictional.
+
+```text
+Practice backend internship
+Company: Example
+Required: FastAPI, Python
+Preferred: Flask
+Our stack: Docker
+```
+
+With one level 1 FastAPI rating and no Flask evidence, required coverage is 25%. FastAPI contributes half a point and Python contributes zero across two required skills. Preferred coverage is 0% for Flask. Docker is a mention and stays out of both groups.
+
+The passport currently evaluates FastAPI and Flask routes only. **Not assessed** means the tool lacks a rating rule. **No current evidence** means it has a rule but found no eligible citation. Neither tells you what a student cannot do. When a whole group is outside the passport, the dashboard explains that limitation in place of a percentage.
+
+[matching.py](api/matching.py) reads current ratings after the API checks access to the posting. [skill-requirements.tsx](web/app/skill-requirements.tsx) shows one example route and a linked test when available. No personal data is written to shared jobs. Coverage measures documented evidence only. Eligibility, ordering and the overall fit score remain unchanged.
+
 ## Git in this workspace
 
 This workspace restricts writes to .git. The local repository uses .local-history instead. From the project root in PowerShell use

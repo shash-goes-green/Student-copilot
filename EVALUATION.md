@@ -14,6 +14,10 @@ Recruit 10–20 consenting students. Include individual work, forks and team rep
 
 Have students label blinded job pools before viewing ranks. Evaluate top five where at least five eligible jobs exist, report excluded students and count vacant slots as misses. Report undefined metrics as unavailable. Compare against simple keyword overlap.
 
+## Phase 5 · Day 28 · Evidence coverage
+
+Only the two skill components below are implemented. Use one entry per canonical slug. A level 1 rating is partial (0.5). Levels 2–3 are covered (1). Missing evidence and unassessed skills contribute zero, with separate labels. An empty group is unavailable. Suppress percentages in the dashboard when every item is unassessed. These calculations have regression tests. Their usefulness for ranking still needs the student pilot.
+
 ## Proposed ranking v0
 Exclude confirmed eligibility failures. Separate unknowns for review. Required and preferred coverage each average min(level / 2, 1) over listed skills, using zero for absent evidence. Semantic similarity is cosine clipped to [0,1]. Weight required 60%, preferred 25%, semantic 15%. Drop unavailable components, renormalize and round to nearest integer out of 100. Leave unranked if no mapped skills. The API example gives (60 + 12) / 75 = 96%. This is a fit score, never a hiring probability.
 

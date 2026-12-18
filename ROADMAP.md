@@ -173,7 +173,11 @@ Phase 4 completes job discovery. Phase 5 starts matching by identifying required
 
 [Day 26 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50268384189). Day 27 assigns stable identifiers to the 30 skills below. Migration 0011_job_skills fills existing jobs. Public and private details show required, preferred and uncertain mentions with the original wording. Keep version 1 reproducible for migration replay. Ship dictionary changes with a new version and a fresh extraction.
 
-Recommended for Day 28 — compare required and preferred skills with reviewed passport evidence. Show gaps as missing evidence and leave unclear mentions out of the calculation.
+## Phase 5 · Day 28 · Skill matching and gap analysis
+
+[Day 27 passed GitHub Actions](https://github.com/shash-goes-green/Student-copilot/actions/runs/50272979305). Public openings and private imports now compare required and preferred skills against the signed-in student's current passport. The dashboard separates partial evidence, covered skills, absent evidence and skills beyond the current rating rules. Unclear mentions never affect coverage.
+
+The Day 28 local snapshot contained 237 public openings. Only 24 had recognized required or preferred skills and none of those groups included FastAPI or Flask. Python and SQL appeared in six listings each. Recommended for Day 29 — expand evidence rules starting with authored Python work and evaluate the extraction on a sample before ranking.
 
 ## Initial taxonomy
 - Programming — Python, Java, JavaScript, TypeScript, C, C++

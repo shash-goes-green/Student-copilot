@@ -142,6 +142,8 @@ export default function Openings({ revision }: { revision: string }) {
   const [page, setPage] = useState(1);
   const [id, setId] = useState("");
   const [companies, setCompanies] = useState<string[]>([]);
+  const locationInput = useRef<HTMLInputElement>(null);
+  const allLocations = new URLSearchParams(query).has("show_all");
   const results = useRef<HTMLDivElement>(null);
   const { data, error, retry } = useRead<Page>(root + "?limit=" + size + "&cursor=" + page + query, revision);
   useEffect(() => { if (data) setCompanies(data.employers); }, [data]);
@@ -161,6 +163,10 @@ export default function Openings({ revision }: { revision: string }) {
     <form role="search" aria-label="Search job openings" onSubmit={event => {
       event.preventDefault();
       const filters = new URLSearchParams();
+      if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "show_all") {
+        if (locationInput.current) locationInput.current.value = "";
+        filters.set("show_all", "true");
+      }
       new FormData(event.currentTarget).forEach((value, key) => {
         if (String(value).trim()) filters.set(key, String(value).trim());
       });
@@ -169,7 +175,7 @@ export default function Openings({ revision }: { revision: string }) {
       retry();
     }} onReset={() => { setQuery(""); setPage(1); retry(); }}>
       <label>Job title<input name="role" maxLength={240} placeholder="e.g. Engineer" /></label>
-      <label>Location<input name="location" maxLength={500} placeholder="e.g. Bengaluru" /></label>
+      <label>Location<input ref={locationInput} name="location" maxLength={500} placeholder="All locations" /></label>
       <label>Employer<select name="employer"><option value="">All employers</option>
         {companies.map(name => <option key={name}>{name}</option>)}</select></label>
       <label>Source<select name="provider"><option value="">All boards</option>
@@ -187,8 +193,10 @@ export default function Openings({ revision }: { revision: string }) {
       <label>Scoring<select name="ranked_only"><option value="">Include unranked</option>
         <option value="true">Scored jobs only</option></select></label>
       <button type="submit" className="primary">Search</button>
+      <button type="submit" name="show_all" className="all-locations">Show all locations</button>
       <button type="reset" className="quiet">Clear</button>
     </form>
+    <p className="job-hint">Show all locations clears the city and displays all matches on one page. Search returns to paged results.</p>
     <p className="job-hint">Best skill fit hides confirmed year mismatches by default. Newest first includes them.
       Check eligibility means the graduation requirement is uncertain. Open a job to see the calculation.</p>
     <div tabIndex={-1} ref={results} className="job-results">
@@ -196,7 +204,7 @@ export default function Openings({ revision }: { revision: string }) {
       !data ? <p role="status">Finding openings…</p> : <>
         <p role="status">{data.total} {data.total === 1 ? "opening" : "openings"}
           {data.ranked_count != null && " · " + data.ranked_count + " scored"}
-          {data.items.length > 0 && " · Page " + page + " of " + Math.ceil(data.total / size)}</p>
+          {allLocations ? " · All locations" : data.items.length > 0 && " · Page " + page + " of " + Math.ceil(data.total / size)}</p>
         {!data.items.length && <p>{query ? "No matching openings. Try fewer filters." :
           "No current openings on this page. Refresh or check back after the next board update."}</p>}
         <div className="job-grid">{data.items.map(job =>

@@ -64,6 +64,7 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
              stage: Literal["internship", "entry"] | None = None,
              workplace: Literal["remote", "hybrid", "onsite"] | None = None,
              sort: Order = "match", eligibility: Eligibility | None = None, ranked_only: bool = False,
+             show_all: bool = False,
              auth=Depends(authenticated)):
     user = db.get(User, auth[0].user_id)
     jobs, (aliases, uncertain, hidden) = catalog(db)
@@ -83,10 +84,10 @@ def openings(role: str = Query("", max_length=240), location: str = Query("", ma
             results.append((job, item))
     results = ranked(db, results, user, sort, eligibility, ranked_only)
     start = (cursor - 1) * limit
-    return dict(items=results[start:start+limit], total=len(results),
+    return dict(items=results if show_all else results[start:start+limit], total=len(results),
                 ranked_count=sum(item["score"] is not None for item in results),
                 employers=sorted({job.employer for job in jobs}, key=str.casefold),
-                next_cursor=cursor+1 if start+limit < len(results) else None)
+                next_cursor=cursor+1 if not show_all and start+limit < len(results) else None)
 
 
 @router.get("/{job_id}")

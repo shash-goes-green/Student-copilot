@@ -105,6 +105,8 @@ The list retains the earliest creation time with UUID as a tie-breaker before pa
 
 ## Phase 5 · Day 31 · Live ranking contract
 
+`GET /openings?show_all=true` returns the complete filtered, ordered result with a null next_cursor. It skips pagination only. The dashboard clears the location input and omits that parameter when showing all locations. The usual board, freshness and visibility rules apply.
+
 This section supersedes earlier placeholder score and eligibility behavior. Both authenticated lists accept `sort=match|newest`, `eligibility=pass|unknown|fail` and `ranked_only=true|false`. The default order for `GET /openings` is match. The broader `GET /jobs` defaults to newest. Match order excludes year failures unless explicitly requested, sorts scored jobs descending and appends unranked jobs. Ties preserve newest-first ordering and its UUID tie-break. Filters and ranking run before pagination. Openings also report `ranked_count` across the filtered set.
 
 List cards and details include score, eligibility, required_year, breakdown, gaps, unassessed and unranked_reason. Import details also include these fields. Import lists remain chronological. Score ranges from 0 to 100 or null. Example for level 1 SQL with no preferred Flask evidence

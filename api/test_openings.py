@@ -30,6 +30,20 @@ class OpeningTest(SignedInCase):
         with patch("greenhouse.download", side_effect=load):
             self.assertEqual(greenhouse.refresh(self.db, greenhouse.boards()), {"demo": len(ids)})
 
+    def test_single_list_across_locations(self):
+        self.sync(range(1, 53))
+        with patch("feeds.read_json", return_value=[post(1)]):
+            lever.refresh(self.db)
+        all_jobs = self.client.get(URL + "?show_all=true").json()
+        self.assertEqual((all_jobs["total"], len(all_jobs["items"]), all_jobs["next_cursor"]), (53, 53, None))
+        self.assertEqual({row["location"] for row in all_jobs["items"]}, {"Pune", "Bengaluru"})
+        pages = [self.client.get(URL + f"?limit=50&cursor={n}").json() for n in (1, 2)]
+        self.assertEqual(all_jobs["items"], pages[0]["items"] + pages[1]["items"])
+        filtered = self.client.get(URL + "?show_all=true&provider=lever").json()
+        self.assertEqual(filtered["total"], 1)
+        self.assertEqual(filtered["items"][0]["location"], "Bengaluru")
+        self.assertEqual(self.browser().get(URL + "?show_all=true").status_code, 401)
+
     def test_search_and_snapshot(self):
         self.sync([1, 2])
         with patch("feeds.read_json", return_value=[post(1)]):

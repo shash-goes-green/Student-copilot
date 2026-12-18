@@ -58,6 +58,9 @@ p { margin: 8px 0 0; color: #4b615a; }
 .job-browser label { min-width: 0; font-size: .92rem; }
 .job-browser select, .job-browser input { display: block; width: 100%; margin-top: 6px; font: 400 1rem system-ui; color: inherit; background: white; border: 1px solid #99ada3; border-radius: 9px; height: 46px; padding: 8px; }
 .job-browser form button { height: 46px; padding: 0 12px; }
+.job-browser .all-locations { background: #e6f1eb; border: 1px solid #86ad99; border-radius: 10px;
+  color: #124936; font-size: .93rem; font-weight: 600; line-height: 1.15; white-space: normal; }
+.job-browser .all-locations:hover { background: #d2eadd; }
 .job-results { scroll-margin-top: 16px; }
 .job-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .job-card { background: #f5f7f2; padding: 18px; display: flex; flex-direction: column; border: 1px solid #d5ded5; border-radius: 14px; }

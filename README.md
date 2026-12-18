@@ -546,6 +546,8 @@ The six-file sample allows up to 64 KiB per file. History checks cover up to two
 
 ## Phase 5 · Day 31 · Explainable job ranking
 
+Select **Show all locations** to clear the city and see all matching openings in one list. The other filters and sort order stay in effect. **Search** returns to paged results. To include graduation-year mismatches too, choose **Newest first** with the default graduation filter.
+
 Day 30 added SQL and PostgreSQL evidence. Day 31 turns the passport comparison into an ordered list. On the [dashboard](http://localhost:3000/dashboard#openings), choose **Best skill fit** and **Scored jobs only**, then select **Search**. Open a job to inspect the weights, evidence gaps, posting text and links to your code. Use **Newest first** to see the full catalog, including year mismatches.
 
 For a job requiring SQL and PostgreSQL and preferring Flask, suppose you have level 1 in both database skills and no Flask evidence. Required coverage is 50% and preferred coverage is 0%. The score rounds (50 × 60 + 0 × 25) / 85 to **35%**. If the posting had no preferred skills, required coverage would carry the entire score. The planned semantic comparison has no live input yet.

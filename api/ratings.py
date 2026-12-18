@@ -13,7 +13,7 @@ from evidence import saved_implementations
 from identity import authenticated
 
 router = APIRouter(prefix="/api/v1")
-SKILLS = {"fastapi": "FastAPI", "flask": "Flask", "python": "Python"}
+SKILLS = {"fastapi": "FastAPI", "flask": "Flask", "python": "Python", "sql": "SQL", "postgresql": "PostgreSQL"}
 
 
 def rate(implemented, *, tested=frozenset(), reviewed=frozenset()):
@@ -71,13 +71,17 @@ def summarize(grouped):
         projects_by_skill[slug] = projects
         tested = {item["repo_id"] for item in items if item["test"]}
         level, confidence = rate(projects, tested=tested)
-        noun = "function" if slug == "python" else "route"
-        routes = noun if len(items) == 1 else noun + "s"
+        noun = items[0]["kind"]
+        implementations = noun if len(items) == 1 else "queries" if noun == "query" else noun + "s"
         repos = "project" if len(projects) == 1 else "projects"
         tests = (f"Matching test code is linked to you in {len(tested)} "
                  f"{'project' if len(tested) == 1 else 'projects'}. Test results are unverified."
                  if tested else "No matching test has been linked to you.")
-        rationale = (f"GitHub links you to {len(items)} {SKILLS[slug]} {routes} "
+        if noun == "query":
+            tests = "Query test linking is unavailable. SQL evidence is limited to level 1."
+            if slug == "postgresql":
+                tests += " PostgreSQL syntax is a clue. The database engine is unverified."
+        rationale = (f"GitHub links you to {len(items)} {SKILLS[slug]} {implementations} "
                      f"across {len(projects)} {repos}. {tests} Independent review is pending.")
         ratings.append(dict(slug=slug, name=SKILLS[slug], level=level, confidence=confidence,
                             rationale=rationale, related=[], rule_version=2, evidence=items))

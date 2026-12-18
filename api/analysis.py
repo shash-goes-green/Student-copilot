@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from identity import limit
 from route_tests import is_test
+from sql_evidence import findings, inspect_sql, sql_source
 
 VERSION = 1
 MAX_BYTES = 64 * 1024
@@ -95,6 +96,12 @@ def detect(filename, data):
     """Return catalog labels only. Unreadable input gets no inferred technologies."""
     if b"\0" in data or len(data) > MAX_BYTES:
         return None
+    if sql_source(filename):
+        rows = inspect_sql(data)
+        if rows is None:
+            return None
+        labels = {"sql": "SQL", "postgresql": "PostgreSQL"}
+        return sorted({labels[skill] for skill, *_ in findings(rows)})
     try:
         text = data.decode("utf-8-sig")
         if filename == "requirements.txt":
@@ -161,19 +168,19 @@ def analyze(user, root, files, entries, previous, *, current_bodies=None):
         language = LANGUAGES.get(name.rpartition(".")[2]) if "." in name else None
         if language:
             languages[language] += 1
-        if name in MANIFESTS or name.endswith(".py"):
+        if name in MANIFESTS or name.endswith(".py") or sql_source(path):
             candidates.append((name not in MANIFESTS, path.count("/"), path, name))
     cache = {row["path"]: row for row in previous.get("sources", [])}
     sources = []
     checked = 0
     ordered = sorted(candidates)
     # Reserve room for a test alongside implementation when both are available.
-    for predicate in (is_test, lambda p: p.endswith(".py") and not is_test(p)):
+    for predicate in (is_test, lambda p: p.endswith(".py") and not is_test(p), sql_source):
         choice = next((item for item in ordered if predicate(item[2])
                        and type(sizes.get(item[2])) is int and 0 < sizes[item[2]] <= MAX_BYTES), None)
         if choice and ordered.index(choice) >= SAMPLE:
             ordered.remove(choice)
-            ordered.insert(SAMPLE - 2, choice)
+            ordered.insert(SAMPLE - 3, choice)
     for _, _, path, name in ordered:
         size = sizes.get(path)
         if type(size) is not int or not 0 < size <= MAX_BYTES:
@@ -187,10 +194,10 @@ def analyze(user, root, files, entries, previous, *, current_bodies=None):
             continue
         body = read_blob(user, root, digest, size)
         labels = detect(name, body)
-        if current_bodies is not None and labels is not None and name.endswith(".py"):
+        if current_bodies is not None and labels is not None and name.endswith((".py", ".sql")):
             current_bodies[path] = body
         if labels is not None:
             sources.append(dict(path=path, sha=digest, technologies=labels,
-                                kind="dependency" if name in MANIFESTS else "import"))
+                                kind="dependency" if name in MANIFESTS else "query" if sql_source(path) else "import"))
     return dict(version=VERSION, languages=dict(sorted(languages.items())), sources=sources,
                 skipped=len(candidates)-len(sources))

@@ -5,11 +5,14 @@ from uuid import uuid4
 
 from database import Evidence
 from python_evidence import index_functions
+from sql_evidence import sql_inventory, sql_source
 from route_evidence import route_evidence
 from route_tests import is_test, target
 
 
 def inventory(path, body, targets=None):
+    if sql_source(path):
+        return sql_inventory(path, body)
     if is_test(path):
         return {}
     routes, apps = {}, {}
@@ -65,7 +68,8 @@ def reconcile(db, repo, prepared):
 
 
 def saved_implementations(repo, *, include_excluded=False):
-    return [dict(id=row.id, skill=row.skill, kind="function" if row.skill == "python" else "route",
+    kinds = {"python": "function", "sql": "query", "postgresql": "query"}
+    return [dict(id=row.id, skill=row.skill, kind=kinds.get(row.skill, "route"),
                  path=row.path, sha=row.sha, line=row.line)
             for row in repo.evidence if (include_excluded or not row.excluded) and not is_test(row.path)
             and (repo.file_index or {}).get(row.path) == row.verified_blob]

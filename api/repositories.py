@@ -51,7 +51,8 @@ def available(item, user):
 def summary(github_id, full_name, saved):
     analysis = saved.analysis if saved else None
     if analysis:
-        analysis = {k: v for k, v in analysis.items() if k not in ("evidence_synced", "_test_links", "_python_checked")}
+        internal = {"evidence_synced", "_test_links", "_python_checked", "_sql_checked"}
+        analysis = {k: v for k, v in analysis.items() if k not in internal}
         if "file_history" in analysis:
             analysis["file_history"] = [
                 {**entry, "change": {k: v for k, v in entry["change"].items() if k != "_checks"}}

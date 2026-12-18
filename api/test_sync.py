@@ -273,6 +273,36 @@ class SyncTest(SignedInCase):
     def saved_routes(self):
         return self.client.get("/api/v1/repos?selected=true").json()["items"][0]["saved_evidence"]
 
+    def test_sql_passport_and_matching(self):
+        from jobs import store_posting
+        from test_jobs import sample
+
+        report = self.sync_passport({"q.sql": b"-- note\nSELECT DISTINCT ON (secret_col) secret_col FROM secret_table;"},
+                                    {"q.sql": ("b", 42)})
+        self.assertNotIn("secret_", str(report))
+        self.assertNotIn("_sql_checked", str(report))
+        self.run_job(snapshot("a", {})[:2], "repeat-sql")
+        ratings = self.client.get("/api/v1/skills").json()
+        self.assertEqual([(r["slug"], r["level"]) for r in ratings], [("postgresql", 1), ("sql", 1)])
+        pg, sql = [r["evidence"][0] for r in ratings]
+        self.assertEqual(pg["url"], "https://github.com/student/demo/blob/" + "b"*40 + "/q.sql#L2")
+        self.assertEqual(pg["kind"], "query")
+        self.assertNotEqual(pg["id"], sql["id"])
+        job = store_posting(self.db, sample(description="Required: SQL\nPreferred: Postgres"))
+        self.db.commit()
+        path = "/api/v1/jobs/" + str(job.id)
+        for excluded in (False, True, False):
+            self.client.patch("/api/v1/evidence/" + pg["id"], headers=self.headers, json={"excluded": excluded})
+            match = self.client.get(path).json()["skill_match"]
+            self.assertEqual(match["required"]["coverage"], .5)
+            self.assertEqual(match["preferred"]["coverage"], 0 if excluded else .5)
+        self.run_job(snapshot("c", {}), "deleted-sql")
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
+
+    def test_teammate_sql_is_unrated(self):
+        self.sync_passport({"q.sql": b"SELECT count(*) FROM orders"}, {"q.sql": ("b", 77)})
+        self.assertEqual(self.client.get("/api/v1/skills").json(), [])
+
     def test_python_peer_and_wrong_test(self):
         files = {"calc.py": b"def cap(x): return x if x < 5 else 5",
                  "test_calc.py": b"from other import cap\ndef test_cap(): assert cap(9) == 5"}
@@ -311,7 +341,7 @@ class SyncTest(SignedInCase):
         def required():
             return self.client.get(path).json()["skill_match"]["required"]
         self.assertEqual(required()["coverage"], 0.5)
-        self.assertEqual(required()["items"][1]["state"], "unassessed")
+        self.assertEqual(required()["items"][1]["state"], "missing_evidence")
         for excluded in (True, False):
             self.client.patch("/api/v1/evidence/" + item["id"], headers=self.headers, json={"excluded": excluded})
             self.assertEqual(required()["coverage"], 0 if excluded else 0.5)

@@ -17,6 +17,7 @@ from evidence import inventory, reconcile
 from identity import authenticated, limit
 from repositories import available, github
 from route_tests import is_test
+from sql_evidence import compare_sql, sql_source
 
 router = APIRouter(prefix="/api/v1")
 
@@ -153,9 +154,9 @@ def inspect_change(user, root, parents, source, bodies, head_files):
         if tree.get("sha") != tree_id:
             raise SyncFailure("invalid_response")
         if path not in index:
-            # Only treat a new test as an addition at this exact head, with
+            # Only treat a new test or SQL file as an addition at this exact head, with
             # no removed paths or identical file that could explain a rename.
-            if (not is_test(path) or head_files is None or not index.keys() <= head_files.keys()
+            if (not (is_test(path) or sql_source(path)) or head_files is None or not index.keys() <= head_files.keys()
                     or source["sha"] in index.values()):
                 return {"kind": "no_baseline"}
         else:
@@ -168,6 +169,8 @@ def inspect_change(user, root, parents, source, bodies, head_files):
     if after is None:
         after = read_blob(user, root, source["sha"])
         bodies[path] = after
+    if sql_source(path):
+        return compare_sql(before, after)
     return compare_python(before, after, test_file=is_test(path))
 
 
@@ -179,6 +182,8 @@ def file_history(user, root, head, report, bodies, files, previous):
     tests = [s for s in report["sources"] if is_test(s["path"])]
     if tests:
         sources = sources[:1] + tests[:1]
+    queries = [s for s in report["sources"] if s["kind"] == "query" and s["technologies"]]
+    sources = sources[:HISTORY_LIMIT] + queries[:1]
     cached = {row["path"]: row for row in report.get("file_history", [])}
     # Recheck authorship on a new head. A previously checked test addition can
     # be reused when GitHub still points to the same commit and file content.
@@ -188,7 +193,7 @@ def file_history(user, root, head, report, bodies, files, previous):
                      if previous.get("_python_checked") and e["status"] == "self" and "_checks" in e.get("change", {})}
     history = []
     blocked = False
-    for source in sources[:HISTORY_LIMIT]:
+    for source in sources:
         path = source["path"]
         prior = cached.get(path, {})
         summary = prior.get("change", {})
@@ -243,6 +248,7 @@ def inspect_repo(user, repo):
     prior = repo.analysis if repo.analysis and repo.analysis.get("version") == VERSION else {}
     bodies = {}
     upgrade = "_test_links" not in prior and any(is_test(path) for path in old)
+    upgrade = upgrade or ("_sql_checked" not in prior and any(sql_source(path) for path in old))
     if head == repo.head_sha and repo.file_index is not None and prior and not upgrade:
         files = old
         report = prior
@@ -263,11 +269,11 @@ def inspect_repo(user, repo):
               "file_history": file_history(user, root, head, report, bodies, files, prior)}
     # Day 15 reports already contain citations but lack stable route fingerprints.
     # Fetch an eligible cached blob once if its citation has never been stored.
-    stored = {(row.path, row.sha, row.line) for row in repo.evidence}
+    stored = {(row.path, row.sha, row.line, row.skill) for row in repo.evidence}
     for entry in report["file_history"]:
         path = entry["path"]
         if entry["status"] == "self" and path not in bodies and any(
-                (path, entry["sha"], item["line"]) not in stored
+                (path, entry["sha"], item["line"], item["skill"]) not in stored
                 for item in entry.get("change", {}).get("evidence", [])):
             bodies[path] = read_blob(user, root, files[path])
     checks = [(entry, check) for entry in report["file_history"]
@@ -302,6 +308,7 @@ def inspect_repo(user, repo):
                                       blob=files[entry["path"]], app=app, app_blob=files[app])
     report["_test_links"] = links
     report["_python_checked"] = True
+    report["_sql_checked"] = True
     legacy = []
     if repo.head_sha != head and not prior.get("evidence_synced"):
         # The first post-upgrade sync may already contain someone else's edit.

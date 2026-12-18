@@ -36,6 +36,38 @@ test("both detail views group skills and safely quote evidence", () => {
   }
 });
 
+test("passport comparison distinguishes partial, unsupported and absent evidence on both screens", () => {
+  const job = {title: "Developer", employer: "Team", description: "Example", sources: [],
+    signals: {experience: [], graduation_text: [], warnings: {}},
+    skill_requirements: ["fastapi", "python", "flask", "sql"].map((slug, i) => ({
+      slug, name: slug, priority: ["required", "required", "preferred", "mentioned"][i],
+      source: "description", line: 1, original_text: slug
+    })),
+    skill_match: {
+      required: {coverage: .25, items: [
+        {slug: "fastapi", state: "partial", level: 1, citation: {project: "me/demo", url: "https://github.com/me/demo"}},
+        {slug: "python", state: "unassessed"}
+      ]},
+      preferred: {coverage: 0, items: [{slug: "flask", state: "missing_evidence"}]}
+    }};
+  for (const component of [JobDetails, PrivateDetails]) {
+    const html = renderToStaticMarkup(createElement(component, {job}));
+    assert.match(html, /25% evidence coverage/);
+    assert.match(html, /Partial evidence.*View route in me\/demo.*Not assessed.*No current evidence/);
+    assert.equal((html.match(/skill-state /g) || []).length, 3);
+  }
+  job.skill_match.required.items[0] = {slug: "fastapi", state: "covered", level: 2,
+    citation: {project: "me/demo", url: "https://github.com/me/demo", test_url: "https://github.com/me/demo/test"}};
+  job.skill_match.required.coverage = .5;
+  assert.match(renderToStaticMarkup(createElement(JobDetails, {job})), /Covered.*View linked test/);
+  job.skill_requirements = job.skill_requirements.slice(1, 2);
+  job.skill_match.required = {coverage: 0, items: [{slug: "python", state: "unassessed"}]};
+  job.skill_match.preferred = {coverage: null, items: []};
+  const html = renderToStaticMarkup(createElement(JobDetails, {job}));
+  assert.match(html, /Outside current passport coverage/);
+  assert.doesNotMatch(html, /0% evidence coverage/);
+});
+
 test("job cards show source freshness and warn about possible duplicates", () => {
   const job = { title: "Engineer", employer: "Team", possible_duplicate: true,
     sources: [{ provider: "lever", url: "https://jobs.lever.co/team/abc", last_seen: "2026-01-01T12:00:00Z" }] };

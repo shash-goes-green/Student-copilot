@@ -1,5 +1,5 @@
 "use client";
-import { SkillRequirements, type SkillEvidence } from "./skill-requirements";
+import { SkillRequirements, type JobSkills } from "./skill-requirements";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -18,7 +18,7 @@ type Job = {
   sources: Source[];
   signals?: Signals;
 };
-type Details = Job & { description: string; experience: string | null; skill_requirements?: SkillEvidence[] };
+type Details = Job & JobSkills & { description: string; experience: string | null };
 type Page = { items: Job[]; total: number; employers: string[]; next_cursor: number | null };
 const root = "/api/v1/openings";
 const size = 6;
@@ -114,7 +114,7 @@ export function JobDetails({ job }: { job: Details }) {
       </div>)}
       <p>Confirm the role and eligibility on the employer’s board. Never pay to apply or share a one-time password.</p>
     </div>
-    <SkillRequirements skills={job.skill_requirements} />
+    <SkillRequirements job={job} />
     <h4>Job description</h4>
     <div className="job-copy" dir="auto">{job.description}</div>
   </>;

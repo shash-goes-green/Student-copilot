@@ -175,6 +175,12 @@ footer a { padding: 10px 0; }
   .primary { width: 100%; text-align: center; }
   fieldset .quiet { margin: 6px 0 0; }
 }
+.coverage-note, .passport-proof { background: #eff6f1; padding: 12px 16px; border-radius: 10px; margin: 10px 0; }
+.job-skills .coverage-total { margin-top: 0; font-weight: 600; color: #125346; }
+.skill-state { display: inline-block; margin-left: 8px; border-radius: 6px; font-size: .84rem;
+  padding: 3px 7px; color: #394e49; background: #edf0ee; }
+.skill-state.covered { background: #d5f1e0; color: #135338; }
+.skill-state.partial { background: #fff1cb; color: #734409; }
 .job-skills { margin-block: 22px; overflow-wrap: anywhere; }
 .job-skills h5 { margin: 16px 0 6px; font-size: 1rem; }
 .job-skills details { border-bottom: 1px solid #bfd0c8; padding: 8px 0; }
